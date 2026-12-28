@@ -11,4 +11,11 @@ const dataUrl = c.toDataURL('image/jpeg', 0.9);
 const { lines } = await Capacitor.Plugins.ReceiptScanner.recognize({ dataUrl });
 applyPendingPhoto(dataUrl); fillFromScan(lines);
 const v = id => document.getElementById(id).value;
-return JSON.stringify({ mn: v('mn'), mt: v('mt'), md: v('md'), plugins: Object.keys(Capacitor.Plugins), righe: lines.length });
+const esito = JSON.stringify({ mn: v('mn'), mt: v('mt'), md: v('md'), plugins: Object.keys(Capacitor.Plugins), righe: lines.length, tab: document.body.classList.contains('native-tabs') });
+// la schermata finale mostra la barra dei tab di iOS
+setTimeout(() => {
+  state.receipts = [35, 12, 48, 20].map((n, i) => ({ id: 'p' + i, storeName: 'Coles', category: 'groceries', totalAmount: n, date: localDateStr(new Date(Date.now() - i * 864e5)), createdAt: new Date().toISOString(), items: [] }));
+  document.getElementById('toast').classList.remove('show');
+  persist(); closeOverlay('oscanner'); gotoTab('r');
+}, 200);
+return esito;

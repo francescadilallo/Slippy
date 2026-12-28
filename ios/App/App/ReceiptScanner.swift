@@ -5,6 +5,7 @@ import VisionKit
 final class SlippyViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(ReceiptScannerPlugin())
+        bridge?.registerPluginInstance(NativeTabsPlugin())
     }
 
     #if DEBUG
@@ -23,6 +24,76 @@ final class SlippyViewController: CAPBridgeViewController {
         }
     }
     #endif
+}
+
+/// Barra dei tab di iOS sopra la pagina. La pagina la nasconde quando apre una schermata a tutto schermo.
+@objc(NativeTabsPlugin)
+public final class NativeTabsPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarDelegate {
+    public let identifier = "NativeTabsPlugin"
+    public let jsName = "NativeTabs"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "setup", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "select", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setHidden", returnType: CAPPluginReturnPromise)
+    ]
+    private static let height: CGFloat = 49
+    private static let symbols = [["chart.bar.fill"], ["receipt", "doc.text"], ["gearshape.fill"]]
+    private var bar: UITabBar?
+
+    @objc func setup(_ call: CAPPluginCall) {
+        let titles = call.getArray("titles", String.self) ?? []
+        let selected = call.getInt("selected") ?? 0
+        DispatchQueue.main.async {
+            guard titles.count == Self.symbols.count, let host = self.bridge?.viewController?.view else {
+                return call.reject("unavailable")
+            }
+            let bar = self.bar ?? self.makeBar(in: host)
+            self.bar = bar
+            bar.items = titles.enumerated().map { index, title in
+                let image = Self.symbols[index].lazy.compactMap { UIImage(systemName: $0) }.first
+                return UITabBarItem(title: title, image: image, tag: index)
+            }
+            if titles.indices.contains(selected) { bar.selectedItem = bar.items?[selected] }
+            call.resolve(["height": Double(Self.height)])
+        }
+    }
+
+    @objc func select(_ call: CAPPluginCall) {
+        let index = call.getInt("index") ?? 0
+        DispatchQueue.main.async {
+            if let items = self.bar?.items, items.indices.contains(index) { self.bar?.selectedItem = items[index] }
+            call.resolve()
+        }
+    }
+
+    @objc func setHidden(_ call: CAPPluginCall) {
+        let hidden = call.getBool("hidden") ?? false
+        DispatchQueue.main.async {
+            UIView.animate(withDuration: 0.18, delay: 0, options: .beginFromCurrentState, animations: {
+                self.bar?.alpha = hidden ? 0 : 1
+            }, completion: nil)
+            call.resolve()
+        }
+    }
+
+    public func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
+        bridge?.webView?.evaluateJavaScript("nativeTabTapped(\(item.tag))", completionHandler: nil)
+    }
+
+    private func makeBar(in host: UIView) -> UITabBar {
+        let bar = UITabBar()
+        bar.delegate = self
+        bar.alpha = 0 // la mostra la pagina quando è pronta
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        host.addSubview(bar)
+        NSLayoutConstraint.activate([
+            bar.leadingAnchor.constraint(equalTo: host.leadingAnchor),
+            bar.trailingAnchor.constraint(equalTo: host.trailingAnchor),
+            bar.bottomAnchor.constraint(equalTo: host.bottomAnchor),
+            bar.topAnchor.constraint(equalTo: host.safeAreaLayoutGuide.bottomAnchor, constant: -Self.height)
+        ])
+        return bar
+    }
 }
 
 /// Legge gli scontrini sul telefono: scanner di documenti di iOS e riconoscimento del testo.

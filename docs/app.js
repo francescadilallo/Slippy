@@ -696,9 +696,9 @@ function leaveNewReceipt() {
   const typed = ['mn', 'mt', 'mnote'].some(id => document.getElementById(id)?.value.trim());
   askDiscard(typed || state.pendingPhoto || readItemRows().length, () => { state.pendingPhoto = null; closeOverlay('oscanner'); });
 }
-const editValues = () => JSON.stringify([...document.querySelectorAll('#odetail input, #odetail select')].map(x => x.value));
+const editValues = () => JSON.stringify([...document.querySelectorAll('#odetail input, #odetail select')].map(x => x.value)) + (state.pendingPhoto || '');
 let _editBefore = '';
-function leaveEdit(id) { askDiscard(editValues() !== _editBefore, () => openDetail(id)); }
+function leaveEdit(id) { askDiscard(editValues() !== _editBefore, () => { state.pendingPhoto = null; openDetail(id); }); }
 
 // ── IMAGE FULLSCREEN ─────────────────────────────────────────
 function openImage(receiptId) {
@@ -1002,6 +1002,7 @@ function changeLang(lang) {
   renderDashboard();
   renderReceipts();
   renderSettings();
+  if (_nativeTabs) setupNativeTabs();
 }
 
 function categorize(storeName) {
@@ -1133,6 +1134,20 @@ function isDuplicate(name, total, date) {
     && r.date === date && Math.abs((r.totalAmount || 0) - total) < 0.01);
 }
 
+function photoAreaHTML(url, editing) {
+  return `
+      <div class="photo-attach" id="photo-area" onclick="openPhotoOptions()">
+        <div id="photo-placeholder" style="display:${url ? 'none' : 'flex'};flex-direction:column;align-items:center;gap:6px;color:var(--lbl2);padding:16px 0">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          <span style="font-size:13px">${t(nativePlugin('ReceiptScanner') && !editing ? 'form.scan' : 'form.photo')}</span>
+        </div>
+        <div id="photo-preview-wrap" style="display:${url ? 'block' : 'none'};position:relative;width:100%">
+          <img id="photo-preview" src="${url || ''}" alt="" style="width:100%;max-height:200px;object-fit:cover;border-radius:8px;display:block"/>
+          <button onclick="event.stopPropagation();removePendingPhoto()" aria-label="${t('btn.remove_photo')}" style="position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;border:none;font-size:15px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer">✕</button>
+        </div>
+      </div>`;
+}
+
 // ── MANUAL ENTRY ─────────────────────────────────────────────
 function openManualEntry() {
   haptic('light');
@@ -1152,16 +1167,7 @@ function openManualEntry() {
   </div>
   <div style="padding-bottom:40px">
     <div class="fsec">
-      <div class="photo-attach" id="photo-area" onclick="openPhotoOptions()">
-        <div id="photo-placeholder" style="display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--lbl2);padding:16px 0">
-          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-          <span style="font-size:13px">${t(nativePlugin('ReceiptScanner') ? 'form.scan' : 'form.photo')}</span>
-        </div>
-        <div id="photo-preview-wrap" style="display:none;position:relative;width:100%">
-          <img id="photo-preview" src="" alt="" style="width:100%;max-height:200px;object-fit:cover;border-radius:8px;display:block"/>
-          <button onclick="event.stopPropagation();removePendingPhoto()" aria-label="${t('btn.remove_photo')}" style="position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;border:none;font-size:15px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer">✕</button>
-        </div>
-      </div>
+      ${photoAreaHTML()}
     </div>
     <div class="fsec">
       <div class="fhdr">${t('form.store')}</div>
@@ -1270,10 +1276,51 @@ function gotoTab(tab) {
   ids.forEach(id => document.getElementById('v' + id).classList.toggle('on', id === tab));
   document.querySelectorAll('.tab').forEach((el, i) => el.classList.toggle('on', ids[i] === tab));
   document.body.classList.toggle('tab-s', tab === 's');
+  if (_nativeTabs) nativePlugin('NativeTabs').select({ index: TABS.indexOf(tab) }).catch(() => {});
   if (_drawn[tab] === drawKey(tab)) return;
   if (tab === 'd') renderDashboard();
   if (tab === 'r') renderReceipts();
   if (tab === 's') renderSettings();
+}
+
+// iOS tab bar (iPhone app). Without the plugin the web bar stays
+const TABS = ['d', 'r', 's'];
+let _nativeTabs = false, _tabsHidden = null;
+async function setupNativeTabs() {
+  const nt = nativePlugin('NativeTabs');
+  if (!nt) return;
+  try {
+    const { height } = await nt.setup({ titles: ['Dashboard', t('tab.receipts'), t('tab.settings')], selected: TABS.indexOf(state.tab) });
+    document.documentElement.style.setProperty('--tbh', height + 'px');
+    document.body.classList.add('native-tabs');
+    if (!_nativeTabs) {
+      const covers = ['oscanner', 'odetail', 'oimg', 'oonb', 'sht'].map(id => document.getElementById(id));
+      const sync = () => {
+        const hidden = covers.some(el => el.classList.contains('on'));
+        if (hidden === _tabsHidden) return;
+        _tabsHidden = hidden;
+        nt.setHidden({ hidden }).catch(() => {});
+      };
+      covers.forEach(el => new MutationObserver(sync).observe(el, { attributes: true, attributeFilter: ['class'] }));
+      sync();
+    }
+    _nativeTabs = true;
+  } catch (_) {}
+}
+function nativeTabTapped(i) { gotoTab(TABS[i]); }
+
+// Privacy page inside the app, with the usual back button
+async function openPrivacy(e) {
+  if (!NATIVE) return;
+  e.preventDefault();
+  const page = new DOMParser().parseFromString(await (await fetch('privacy.html')).text(), 'text/html').querySelector('main');
+  page.firstElementChild.remove();
+  openOverlay('odetail', `
+  <div class="nav-row">
+    <button class="back-btn" onclick="closeOverlay('odetail')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg> ${t('btn.back')}</button>
+    <h2>${t('set.privacy')}</h2><span style="min-width:60px"></span>
+  </div>
+  <div class="privacy">${page.innerHTML}</div>`);
 }
 
 function openScanner() {
@@ -1283,6 +1330,7 @@ function openScanner() {
 // On-device reading, iPhone app only: fills the fields the user has not typed in
 function fillFromScan(lines) {
   document.activeElement?.blur();
+  if (!document.getElementById('mn')) return; // photo added to a saved receipt: keep its data
   const found = ReceiptParser.parse(lines);
   const put = (id, value) => {
     const el = document.getElementById(id);
@@ -1326,7 +1374,7 @@ async function triggerCapture(camera) {
       const p = await cam.getPhoto({ resultType: 'dataUrl', source: camera ? 'CAMERA' : 'PHOTOS', quality: 85, width: 2400, correctOrientation: true });
       if (!p?.dataUrl) return;
       applyPendingPhoto(await resizeDataURL(p.dataUrl));
-      if (scanner) {
+      if (scanner && document.getElementById('mn')) {
         toast(t('btn.analyzing'));
         const { lines } = await scanner.recognize({ dataUrl: p.dataUrl }).catch(() => ({ lines: [] }));
         fillFromScan(lines);
@@ -1620,6 +1668,7 @@ function showEditForm(id) {
   ).join('');
   const el = document.getElementById('odetail');
   el.scrollTop = 0;
+  state.pendingPhoto = r.imageDataURL || null;
   el.innerHTML = `
   <div class="nav-row">
     <button class="back-btn" onclick="leaveEdit('${id}')">${t('btn.cancel')}</button>
@@ -1627,6 +1676,9 @@ function showEditForm(id) {
     <button class="nav-act" onclick="saveReceiptEdit('${id}')">${t('btn.save')}</button>
   </div>
   <div style="padding-bottom:40px">
+    <div class="fsec">
+      ${photoAreaHTML(state.pendingPhoto, true)}
+    </div>
     <div class="fsec">
       <div class="fhdr">${t('form.store')}</div>
       <div class="frow" style="border-radius:var(--r)">
@@ -1690,6 +1742,12 @@ function saveReceiptEdit(id) {
   if (document.getElementById('items-rows')) r.items = readItemRows();
   const noteVal = (document.getElementById('enote')?.value || '').trim();
   r.note = noteVal || undefined;
+  if ((r.imageDataURL || null) !== state.pendingPhoto) {
+    r.imageDataURL = state.pendingPhoto;
+    _photoSaved.delete(id);
+    if (!state.pendingPhoto) idbTx('readwrite', st => st.delete(id)).catch(() => {});
+  }
+  state.pendingPhoto = null;
   if (!persist()) return;
   haptic('medium');
   toast(t('toast.updated'));
@@ -2592,7 +2650,7 @@ function renderSettings() {
   </div>
   <div class="ssel">
     <div class="sshdr">${t('set.info')}</div>
-    <a class="srow si-row" href="privacy.html" ${NATIVE ? '' : 'target="_blank" rel="noopener"'} style="text-decoration:none;color:inherit">
+    <a class="srow si-row" href="privacy.html" onclick="openPrivacy(event)" ${NATIVE ? '' : 'target="_blank" rel="noopener"'} style="text-decoration:none;color:inherit">
       <div class="si-ico" style="background:#007AFF22">🔒</div>
       <span class="slbl">${t('set.privacy')}</span>
       <span class="sval">›</span>
@@ -2993,6 +3051,7 @@ function init() {
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   checkBudgetAlert(true);
   showOnboarding();
+  setupNativeTabs();
   restoreSafetyCopy().then(loadPhotos).then(() => {
     saveSafetyCopy();
     renderDashboard();

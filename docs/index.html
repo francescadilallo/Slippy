@@ -620,6 +620,13 @@ select.finp{-webkit-appearance:none;cursor:pointer}
 #paid-choice p{font-size:14px;line-height:1.4;margin-bottom:8px}
 #paid-choice div{display:flex;gap:8px;padding-bottom:6px}
 #paid-choice .btn{flex:1;width:auto;margin:0;padding:9px 6px;font-size:14px;flex-direction:column;gap:2px}
+/* iPhone app: the tab bar is drawn by iOS and the page scrolls under it */
+.native-tabs #tabbar{display:none}
+.native-tabs .view{bottom:0}
+.native-tabs .view .pad-xl{height:calc(88px + var(--tbh) + var(--sb))}
+.privacy{padding:8px 20px 60px;line-height:1.55;-webkit-user-select:text;user-select:text}
+.privacy h1{font-size:24px;margin:8px 0 4px}.privacy h2{font-size:17px;margin:24px 0 6px}
+.privacy .mut{color:var(--lbl2)}.privacy a{color:var(--accent)}.privacy hr{border:none;border-top:.5px solid var(--sep);margin:32px 0}
 /* Section titles as in iOS lists: sentence case, no spaced capitals */
 .sshdr,.fhdr,.sec-hdr,.det-sec h3,.cal-title,.budget-lbl,.insight-hdr,.spark-title,.week-lbl,.forecast-lbl,.ts-title,.yearly-hdr{
   font-size:13px;font-weight:600;text-transform:none;letter-spacing:0}
