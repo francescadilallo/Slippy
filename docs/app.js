@@ -641,7 +641,9 @@ const LANG = {
     'form.store':'Negozio','form.total':'Totale','form.date':'Data','form.category':'Categoria',
     'form.products':'Prodotti (opzionale)','form.notes_opt':'Note (opzionale)','form.notes':'Note',
     'form.store_ph':'Nome negozio','form.product_ph':'Nome prodotto','form.note_ph':'Aggiungi una nota…',
-    'form.photo':'Aggiungi foto scontrino (opzionale)','form.add_item':'+ Aggiungi',
+    'form.photo':'Aggiungi foto scontrino (opzionale)','form.scan':'Scansiona lo scontrino: compilo io i campi','btn.scan':'Scansiona scontrino',
+    'toast.scan_no_total':'Totale non trovato: inseriscilo a mano','toast.scan_none':'Non riesco a leggerlo: compila i campi a mano',
+    'form.add_item':'+ Aggiungi',
     'btn.save':'Salva','btn.cancel':'Annulla','btn.save_receipt':'Salva Scontrino',
     'btn.save_changes':'Salva Modifiche','btn.save_anyway':'Salva Comunque',
     'btn.delete':'Elimina','btn.delete_receipt':'Elimina Scontrino','btn.duplicate':'Duplica Scontrino',
@@ -755,7 +757,9 @@ const LANG = {
     'form.store':'Store','form.total':'Total','form.date':'Date','form.category':'Category',
     'form.products':'Products (optional)','form.notes_opt':'Notes (optional)','form.notes':'Notes',
     'form.store_ph':'Store name','form.product_ph':'Product name','form.note_ph':'Add a note…',
-    'form.photo':'Add receipt photo (optional)','form.add_item':'+ Add',
+    'form.photo':'Add receipt photo (optional)','form.scan':'Scan the receipt to fill in the fields','btn.scan':'Scan receipt',
+    'toast.scan_no_total':'Total not found: please type it in','toast.scan_none':'Could not read it: please fill in the fields',
+    'form.add_item':'+ Add',
     'btn.save':'Save','btn.cancel':'Cancel','btn.save_receipt':'Save Receipt',
     'btn.save_changes':'Save Changes','btn.save_anyway':'Save Anyway',
     'btn.delete':'Delete','btn.delete_receipt':'Delete Receipt','btn.duplicate':'Duplicate Receipt',
@@ -996,7 +1000,7 @@ function openManualEntry() {
       <div class="photo-attach" id="photo-area" onclick="openPhotoOptions()">
         <div id="photo-placeholder" style="display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--lbl2);padding:16px 0">
           <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-          <span style="font-size:13px">${t('form.photo')}</span>
+          <span style="font-size:13px">${t(nativePlugin('ReceiptScanner') ? 'form.scan' : 'form.photo')}</span>
         </div>
         <div id="photo-preview-wrap" style="display:none;position:relative;width:100%">
           <img id="photo-preview" src="" alt="" style="width:100%;max-height:200px;object-fit:cover;border-radius:8px;display:block"/>
@@ -1025,7 +1029,7 @@ function openManualEntry() {
     <div class="fsec">
       <div class="fhdr">${t('form.date')}</div>
       <div class="frow" style="border-radius:var(--r)">
-        <input class="finp" id="md" type="date" value="${today}"/>
+        <input class="finp" id="md" type="date" value="${today}" data-auto="${today}"/>
       </div>
     </div>
     <div class="fsec">
@@ -1114,12 +1118,44 @@ function openScanner() {
   openManualEntry();
 }
 
+// On-device reading, iPhone app only: fills the fields the user has not typed in
+function fillFromScan(lines) {
+  const found = ReceiptParser.parse(lines);
+  const put = (id, value) => {
+    const el = document.getElementById(id);
+    if (!el || value == null || (el.value && el.value !== el.dataset.auto)) return;
+    el.value = el.dataset.auto = value;
+  };
+  put('mn', found.store);
+  put('mt', found.total?.toFixed(2));
+  put('md', found.date);
+  if (found.store) autoCategory(found.store);
+  toast(t(found.total != null ? 'toast.prefilled' : found.store || found.date ? 'toast.scan_no_total' : 'toast.scan_none'));
+}
+
 async function triggerCapture(camera) {
-  const cam = nativePlugin('Camera');
+  const cam = nativePlugin('Camera'), scanner = nativePlugin('ReceiptScanner');
+  if (camera && scanner) {
+    try {
+      const scan = await scanner.scan();
+      if (scan.dataUrl) applyPendingPhoto(await resizeDataURL(scan.dataUrl));
+      fillFromScan(scan.lines);
+      return;
+    } catch (e) {
+      if (/cancel/i.test(e?.message || '')) return;
+      if (!/unsupported/.test(e?.message || '')) { toast(t('toast.photo_error')); return; }
+    }
+  }
   if (cam) {
     try {
       const p = await cam.getPhoto({ resultType: 'dataUrl', source: camera ? 'CAMERA' : 'PHOTOS', quality: 85, width: 1600, correctOrientation: true });
-      if (p?.dataUrl) applyPendingPhoto(await resizeDataURL(p.dataUrl));
+      if (!p?.dataUrl) return;
+      applyPendingPhoto(await resizeDataURL(p.dataUrl));
+      if (scanner) {
+        toast(t('btn.analyzing'));
+        const { lines } = await scanner.recognize({ dataUrl: p.dataUrl }).catch(() => ({ lines: [] }));
+        fillFromScan(lines);
+      }
     } catch (e) {
       if (!/cancel/i.test(e?.message || '')) toast(t('toast.photo_error'));
     }
@@ -1138,7 +1174,7 @@ function openPhotoOptions() {
     <div class="scan-btns">
       <button class="btn btn-p" onclick="closeSheet();triggerCapture(true)">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-        ${t('btn.camera')}
+        ${t(nativePlugin('ReceiptScanner') ? 'btn.scan' : 'btn.camera')}
       </button>
       <button class="btn btn-s" onclick="closeSheet();triggerCapture(false)">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>

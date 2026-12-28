@@ -15,10 +15,11 @@ xcodebuild archive -workspace ios/App/App.xcworkspace -scheme App -configuration
 
 app=ios/build/Slippy.xcarchive/Products/Applications/App.app
 manca() { echo "ARCHIVIO NON VALIDO: $1"; exit 1; }
-for file in public/index.html public/app.js public/privacy.html PrivacyInfo.xcprivacy Assets.car; do
+for file in public/index.html public/app.js public/receipt-parser.js public/privacy.html PrivacyInfo.xcprivacy Assets.car; do
   [ -f "$app/$file" ] || manca "$file"
 done
 [ "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.francescadilallo.slippy ] || manca "identificativo"
 [ "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "${1:-1}" ] || manca "numero di build"
 [ "$(plutil -extract UIDeviceFamily json -o - "$app/Info.plist")" = "[1]" ] || manca "non è solo per iPhone"
+if grep -qa "SLIPPY_JS" "$app/App"; then manca "codice di prova"; fi
 echo "ARCHIVIO PRONTO: $(du -sh "$app" | cut -f1 | tr -d ' ')"

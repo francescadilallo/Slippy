@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['ios/**', 'docs/**', package.json, package-lock.json, capacitor.config.json, .github/workflows/ios.yml]
+    paths: ['ios/**', 'tests/**', 'docs/**', package.json, package-lock.json, capacitor.config.json, .github/workflows/ios.yml]
 
 concurrency:
   group: ios
@@ -21,6 +21,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Prova le regole di lettura
+        run: node --test tests/*.test.js
       - name: Compila e controlla
         run: |
           set -o pipefail
@@ -39,9 +41,16 @@ jobs:
           sleep 20
           xcrun simctl io "$udid" screenshot avvio.png
           xcrun simctl spawn "$udid" launchctl list | grep com.francescadilallo.slippy || { echo "::error::L'app si è chiusa all'avvio"; exit 1; }
+          xcrun simctl terminate "$udid" com.francescadilallo.slippy
+          SIMCTL_CHILD_SLIPPY_JS="$(cat tests/simulatore.js)" xcrun simctl launch --console-pty "$udid" com.francescadilallo.slippy > /tmp/app.txt 2>&1 &
+          for _ in $(seq 60); do grep -qa SLIPPY_RESULT /tmp/app.txt && break; sleep 2; done
+          sleep 2; xcrun simctl io "$udid" screenshot scansione.png
+          riga=$(grep -a SLIPPY_RESULT /tmp/app.txt | head -1 | tr -d '\r')
+          echo "::notice::${riga:-nessuna risposta}"
+          case "$riga" in *'"mn":"Coles","mt":"52.35","md":"2026-11-05"'*) ;; *) tail -30 /tmp/app.txt; echo "::error::Lettura dello scontrino non riuscita"; exit 1;; esac
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: avvio
-          path: avvio.png
+          path: '*.png'
           if-no-files-found: ignore

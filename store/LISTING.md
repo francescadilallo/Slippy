@@ -13,7 +13,8 @@
 **Descrizione:**
 Slippy è il modo semplice e privato per tenere traccia delle tue spese.
 
-• Aggiungi uno scontrino in pochi secondi, con foto, prodotti e note
+• Scansiona lo scontrino: negozio, data e totale si compilano da soli, sul telefono
+• Aggiungi prodotti e note
 • Dashboard mensile: totale, media, categorie, calendario delle spese, andamento sugli ultimi 6 mesi
 • Budget mensile con avvisi all'80% e al 100%
 • Previsione di fine mese e confronto con il mese precedente
@@ -35,7 +36,8 @@ Se inserisci una tua chiave API (Gemini o Claude) puoi leggere automaticamente l
 **Description:**
 Slippy is the simple, private way to track what you spend.
 
-• Add a receipt in seconds, with photo, items and notes
+• Scan a receipt: store, date and total are filled in for you, on the phone
+• Add items and notes
 • Monthly dashboard: total, average, categories, spending calendar, 6-month trend
 • Monthly budget with alerts at 80% and 100%
 • End-of-month forecast and comparison with last month
@@ -51,7 +53,7 @@ OPTIONAL AI FEATURES
 If you add your own API key (Gemini or Claude) you can read receipt photos automatically and get tips and monthly analysis. Without a key, everything else works normally.
 
 ## App Review notes
-Slippy needs no login. All data is stored locally on the device (IndexedDB/localStorage), including receipt photos. Native features: camera and photo-library capture, haptic feedback, local notifications for budget alerts. AI features are optional and disabled until the user enters their own API key in Settings; to test without a key, use "+" to add a receipt manually and set a budget in Settings to see alerts.
+Slippy needs no login. All data is stored locally on the device (IndexedDB/localStorage), including receipt photos. Native features: document scanner with on-device text recognition (Vision), photo library, haptic feedback, local notifications for budget alerts. AI features are optional and disabled until the user enters their own API key in Settings; to test without a key, use "+" to add a receipt manually and set a budget in Settings to see alerts.
 
 ## Privacy "nutrition label"
 Data collected by the developer: **None.** (No analytics, no accounts, no servers.) If the user enables AI with their own key, content is sent directly to Google/Anthropic under the user's own account. Describe that in the review notes and the privacy policy (already in `docs/privacy.html`).

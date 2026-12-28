@@ -4,6 +4,7 @@
   "private": true,
   "description": "Slippy - receipt tracker",
   "scripts": {
+    "test": "node --test tests/*.test.js",
     "sync": "cap sync ios",
     "open": "cap open ios"
   },
