@@ -14,7 +14,8 @@
 Slippy è il modo semplice e privato per tenere traccia delle tue spese.
 
 • Scansiona lo scontrino: negozio, data e totale si compilano da soli, sul telefono
-• Aggiungi prodotti e note
+• Prodotti letti dallo scontrino quando la somma torna, note a mano
+• Conto diviso: scegli se registrare il totale o quanto hai pagato
 • Dashboard mensile: totale, media, categorie, calendario delle spese, andamento sugli ultimi 6 mesi
 • Budget mensile con avvisi all'80% e al 100%
 • Previsione di fine mese e confronto con il mese precedente
@@ -38,7 +39,8 @@ Se inserisci una tua chiave API (Gemini o Claude) puoi leggere automaticamente l
 Slippy is the simple, private way to track what you spend.
 
 • Scan a receipt: store, date and total are filled in for you, on the phone
-• Add items and notes
+• Items read from the receipt when they add up, plus your notes
+• Shared bill: record the whole total or just what you paid
 • Monthly dashboard: total, average, categories, spending calendar, 6-month trend
 • Monthly budget with alerts at 80% and 100%
 • End-of-month forecast and comparison with last month

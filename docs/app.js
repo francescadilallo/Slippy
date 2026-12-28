@@ -136,6 +136,36 @@ const NATIVE = !!(window.Capacitor?.isNativePlatform?.());
 if (NATIVE) document.querySelector('meta[name=viewport]').content += ',maximum-scale=1,user-scalable=no';
 const nativePlugin = name => (NATIVE ? window.Capacitor?.Plugins?.[name] : null);
 
+// ── SAFETY COPY (iPhone app) ──────────────────────────────────
+// iOS may clear web storage when space is low, so receipts are also kept in an app file (no photos, no API keys)
+const SAFETY = { path: 'slippy-safety.json', directory: 'LIBRARY', encoding: 'utf8' };
+let _safetyTimer;
+function saveSafetyCopy() {
+  const fs = nativePlugin('Filesystem');
+  if (!fs || _booting) return;
+  clearTimeout(_safetyTimer);
+  _safetyTimer = setTimeout(() => {
+    const { apiKey, geminiKey, ...settings } = state.settings;
+    const receipts = state.receipts.map(({ imageDataURL, ...rest }) => rest);
+    fs.writeFile({ ...SAFETY, data: JSON.stringify({ receipts, settings, learned: state.learned }) }).catch(() => {});
+  }, 400);
+}
+async function restoreSafetyCopy() {
+  const fs = nativePlugin('Filesystem');
+  if (!fs || localStorage.getItem('slippy_receipts') !== null) return;
+  try {
+    const saved = JSON.parse((await fs.readFile(SAFETY)).data);
+    if (!saved.receipts?.length || state.receipts.length) return;
+    state.receipts = saved.receipts;
+    state.settings = { ...state.settings, ...saved.settings };
+    state.learned = saved.learned || {};
+    saveSettings(); saveLearned();
+    document.getElementById('oonb').classList.remove('on');
+    changeLang(state.settings.lang);
+    toast(t('toast.backup_restored', { n: saved.receipts.length }));
+  } catch (_) {}
+}
+
 // ── ONBOARDING ────────────────────────────────────────────────
 let _onbStep = 0;
 function showOnboarding() {
@@ -235,6 +265,7 @@ function persist() {
   catch (_) { toast(t('toast.storage_full')); return false; }
   syncPhotos();
   checkBudgetAlert();
+  saveSafetyCopy();
   return true;
 }
 function persistTips() {
@@ -265,7 +296,7 @@ function loadStorage() {
     state.learned = {}; state.aiTips = {}; state.monthlyAnalysis = {};
   }
 }
-function saveSettings() { _dataVer++; try { localStorage.setItem('slippy_settings', JSON.stringify(state.settings)); } catch(_) { toast(t('toast.storage_full')); } }
+function saveSettings() { _dataVer++; saveSafetyCopy(); try { localStorage.setItem('slippy_settings', JSON.stringify(state.settings)); } catch(_) { toast(t('toast.storage_full')); } }
 function saveLearned()  { try { localStorage.setItem('slippy_learned', JSON.stringify(state.learned)); } catch(_) {} }
 
 // ── HELPERS ───────────────────────────────────────────────────
@@ -475,6 +506,7 @@ function calcStreak() {
   ));
   let streak = 0;
   const d = new Date();
+  if (!days.has(localDateStr(d))) d.setDate(d.getDate() - 1);
   while (true) {
     const ds = localDateStr(d);
     if (days.has(ds)) { streak++; d.setDate(d.getDate() - 1); }
@@ -623,7 +655,7 @@ function closeOverlay(id) {
 }
 
 // Drag from the left edge to go back, like any iPhone screen
-function setupEdgeBack(id) {
+function setupEdgeBack(id, leave = () => closeOverlay(id)) {
   const el = document.getElementById(id);
   let x0 = null, y0 = 0, t0 = 0, dx = 0, on = false;
   el.addEventListener('touchstart', e => {
@@ -650,11 +682,23 @@ function setupEdgeBack(id) {
     x0 = null; on = false;
     el.style.transition = el.style.transform = '';
     const fast = dx > 40 && dx / (Date.now() - t0) > .5;
-    if (e.type === 'touchend' && (fast || dx > innerWidth * .35)) closeOverlay(id);
+    if (e.type === 'touchend' && (fast || dx > innerWidth * .35)) leave();
   };
   el.addEventListener('touchend', end);
   el.addEventListener('touchcancel', end);
 }
+
+function askDiscard(changed, leave) {
+  if (changed) confirmSheet(t('confirm.discard'), t('btn.discard'), leave);
+  else leave();
+}
+function leaveNewReceipt() {
+  const typed = ['mn', 'mt', 'mnote'].some(id => document.getElementById(id)?.value.trim());
+  askDiscard(typed || state.pendingPhoto || readItemRows().length, () => { state.pendingPhoto = null; closeOverlay('oscanner'); });
+}
+const editValues = () => JSON.stringify([...document.querySelectorAll('#odetail input, #odetail select')].map(x => x.value));
+let _editBefore = '';
+function leaveEdit(id) { askDiscard(editValues() !== _editBefore, () => openDetail(id)); }
 
 // ── IMAGE FULLSCREEN ─────────────────────────────────────────
 function openImage(receiptId) {
@@ -782,6 +826,8 @@ const LANG = {
     'set.tagline':'Fotografa lo scontrino. Conosci la tua spesa.',
     'confirm.duplicate':'Questo scontrino sembra un duplicato. Salvare comunque?',
     'confirm.delete_quick':'Eliminare questo scontrino?',
+    'confirm.discard':'Uscire senza salvare? I dati inseriti andranno persi.','btn.discard':'Esci senza salvare',
+    'confirm.currency':'Gli importi già salvati non vengono convertiti: cambierà solo il simbolo. Passare a {code}?','btn.change':'Cambia valuta',
     'confirm.delete':'Eliminare questo scontrino? Non sarà possibile annullare.',
     'confirm.delete_all':'Eliminare tutti i {n} scontrini? Non sarà possibile annullare.',
     'detail.products':'Prodotti','detail.category':'Categoria','detail.view_photo':'Vedi foto',
@@ -901,6 +947,8 @@ const LANG = {
     'set.tagline':'Photograph the receipt. Know your spending.',
     'confirm.duplicate':'This receipt looks like a duplicate. Save anyway?',
     'confirm.delete_quick':'Delete this receipt?',
+    'confirm.discard':'Leave without saving? What you entered will be lost.','btn.discard':'Leave without saving',
+    'confirm.currency':'Saved amounts are not converted: only the symbol changes. Switch to {code}?','btn.change':'Change currency',
     'confirm.delete':'Delete this receipt? This cannot be undone.',
     'confirm.delete_all':'Delete all {n} receipts? This cannot be undone.',
     'detail.products':'Products','detail.category':'Category','detail.view_photo':'View photo',
@@ -1080,16 +1128,9 @@ function readMoney(totalId) {
   return { total: Math.round(amount * rate * 100) / 100, foreign: { code, amount, rate, base: mainCur() } };
 }
 
-function isDuplicate(name, total) {
-  const now = Date.now();
-  const window48h = 48 * 60 * 60 * 1000;
-  return state.receipts.some(r => {
-    const age = now - new Date(r.createdAt || r.date).getTime();
-    if (age > window48h) return false;
-    const sameName = (r.storeName || '').toLowerCase() === (name || '').toLowerCase();
-    const pct = r.totalAmount > 0 ? Math.abs(r.totalAmount - total) / r.totalAmount : 1;
-    return sameName && pct <= 0.05;
-  });
+function isDuplicate(name, total, date) {
+  return state.receipts.some(r => (r.storeName || '').toLowerCase() === (name || '').toLowerCase()
+    && r.date === date && Math.abs((r.totalAmount || 0) - total) < 0.01);
 }
 
 // ── MANUAL ENTRY ─────────────────────────────────────────────
@@ -1105,7 +1146,7 @@ function openManualEntry() {
     : '';
   openOverlay('oscanner', `
   <div class="nav-row">
-    <button class="back-btn" onclick="closeOverlay('oscanner')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
+    <button class="back-btn" onclick="leaveNewReceipt()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
     <h2>${t('overlay.new_receipt')}</h2>
     <button class="nav-act" onclick="saveManualEntry()">${t('btn.save')}</button>
   </div>
@@ -1184,7 +1225,7 @@ function saveManualEntry() {
   const money = readMoney('mt');
   if (!money) return;
 
-  if (isDuplicate(name, money.total)) {
+  if (isDuplicate(name, money.total, date)) {
     confirmSheet(t('confirm.duplicate'), t('btn.save_anyway'), () => {
       _doSaveManual(name, money, date, catId, note);
     }, false);
@@ -1263,7 +1304,7 @@ function fillFromScan(lines) {
   if (choice) choice.innerHTML = found.paid && found.total ? `
     <p>${t('form.two_amounts')}</p>
     <div>${[['form.bill_total', found.total], ['form.card_paid', found.paid]].map(([k, v]) =>
-      `<button type="button" class="btn btn-s" onclick="setQuickAmt('mt',${v})">${t(k)}<b>${v.toFixed(2)}</b></button>`).join('')}</div>` : '';
+      `<button type="button" class="btn btn-s" onclick="setQuickAmt('mt',${v})">${t(k)}<b>${fmt(v, cur?.value)}</b></button>`).join('')}</div>` : '';
   toast(t(found.total != null ? 'toast.prefilled' : found.store || found.date ? 'toast.scan_no_total' : 'toast.scan_none'));
 }
 
@@ -1581,7 +1622,7 @@ function showEditForm(id) {
   el.scrollTop = 0;
   el.innerHTML = `
   <div class="nav-row">
-    <button class="back-btn" onclick="openDetail('${id}')">${t('btn.cancel')}</button>
+    <button class="back-btn" onclick="leaveEdit('${id}')">${t('btn.cancel')}</button>
     <h2>${t('overlay.edit')}</h2>
     <button class="nav-act" onclick="saveReceiptEdit('${id}')">${t('btn.save')}</button>
   </div>
@@ -1630,6 +1671,7 @@ function showEditForm(id) {
     <button class="btn btn-d" onclick="confirmDelete('${id}')">${t('btn.delete_receipt')}</button>
     <div class="pad"></div>
   </div>`;
+  _editBefore = editValues();
 }
 
 function saveReceiptEdit(id) {
@@ -1843,7 +1885,7 @@ function calDayTap(year, month, day) {
 function renderBudgetSection(spent, budget) {
   if (!budget || budget <= 0) return '';
   const pct      = Math.min(100, spent / budget * 100);
-  const pctRound = Math.round(pct);
+  const pctRound = Math.round(spent / budget * 100);
   const remaining  = budget - spent;
   const overBudget = spent > budget;
   const ringColor  = pct < 70 ? 'var(--green)' : pct < 90 ? 'var(--orange)' : 'var(--red)';
@@ -2586,7 +2628,12 @@ function saveBudget() {
   renderDashboard();
 }
 
-function saveCurrency(code) {
+function saveCurrency(code, sure) {
+  if (code === state.settings.currency) return;
+  if (!sure && state.receipts.length) {
+    confirmSheet(t('confirm.currency', { code }), t('btn.change'), () => saveCurrency(code, true), false);
+    return;
+  }
   state.settings.currency = code;
   saveSettings();
   haptic('light');
@@ -2917,7 +2964,8 @@ function init() {
     if (dy > 72) { closeSheet(); } else { sht.style.transform = ''; }
   });
 
-  ['oscanner', 'odetail'].forEach(setupEdgeBack);
+  setupEdgeBack('oscanner', leaveNewReceipt);
+  setupEdgeBack('odetail', () => (document.getElementById('en') ? leaveEdit(state.detailId) : closeOverlay('odetail')));
   setTimeout(() => document.body.classList.remove('boot'), 1200);
 
   document.addEventListener('keydown', e => {
@@ -2926,7 +2974,7 @@ function init() {
       else {
         const overlays = ['oscanner','odetail'];
         const open = overlays.find(id => document.getElementById(id)?.classList.contains('on'));
-        if (open) closeOverlay(open);
+        if (open === 'oscanner') leaveNewReceipt(); else if (open) closeOverlay(open);
       }
     }
   });
@@ -2945,7 +2993,8 @@ function init() {
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   checkBudgetAlert(true);
   showOnboarding();
-  loadPhotos().then(() => {
+  restoreSafetyCopy().then(loadPhotos).then(() => {
+    saveSafetyCopy();
     renderDashboard();
     if (state.tab === 'r') renderReceipts();
   });
