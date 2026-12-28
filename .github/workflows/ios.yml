@@ -28,10 +28,19 @@ jobs:
           set -o pipefail
           ios/archivia.sh 2>&1 | tee /tmp/uscita.log || { grep -E "error|NON VALIDO" /tmp/uscita.log | head -8 | sed 's/^/::error::/'; exit 1; }
           echo "::notice::$(tail -1 /tmp/uscita.log)"
+
+  simulatore:
+    name: Simulatore
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
       - name: Prova nel simulatore
-        timeout-minutes: 25
+        timeout-minutes: 35
         run: |
           set -o pipefail
+          export LANG=en_US.UTF-8
+          npm ci --no-audit --no-fund && npx cap sync ios
           xcodebuild build -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build/sim CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|BUILD"
           udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r,ds in sorted(json.load(sys.stdin)['devices'].items()) if 'iOS' in r for d in ds if 'iPhone' in d['name']][-1])")

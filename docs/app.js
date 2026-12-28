@@ -360,7 +360,7 @@ function renderTopStoresSection(thisRx) {
   const medals = ['🥇','🥈','🥉',''];
   return `
   <div class="card top-stores-card">
-    <div class="ts-title">${t('dash.top_stores')} <span style="font-size:9px;opacity:.5;font-weight:400;text-transform:none">${t('dash.top_stores_tap')}</span></div>
+    <div class="ts-title">${t('dash.top_stores')} <span style="font-size:11px;font-weight:400;text-transform:none">${t('dash.top_stores_tap')}</span></div>
     ${sorted.map(([name, data], i) => {
       const cat = catById(data.cat);
       return `
@@ -478,10 +478,22 @@ function calcStreak() {
   return streak;
 }
 
+// App Store rule 5.1.2(i): explicit permission before personal data goes to a third-party AI
+function aiAllowed(provider, retry) {
+  if (state.settings.aiConsent?.[provider]) return true;
+  confirmSheet(t('confirm.ai_' + provider), t('btn.ai_allow'), () => {
+    state.settings.aiConsent = { ...state.settings.aiConsent, [provider]: true };
+    saveSettings();
+    retry();
+  }, false);
+  return false;
+}
+
 // ── AI MONTHLY ANALYSIS ───────────────────────────────────────
 async function fetchMonthlyAnalysis(monthKey) {
   const key = state.settings.apiKey;
   if (!key) { toast(t('toast.need_claude_key')); return; }
+  if (!aiAllowed('claude', () => fetchMonthlyAnalysis(monthKey))) return;
 
   state.monthlyAnalysis[monthKey] = { loading: true };
   const card = document.getElementById('dash-ai-card');
@@ -613,7 +625,7 @@ function openImage(receiptId) {
       style="max-width:100%;max-height:100%;object-fit:contain;touch-action:manipulation"
       onclick="closeImage()"/>
     <button onclick="closeImage()"
-      style="position:absolute;top:calc(env(safe-area-inset-top,44px)+12px);right:16px;
+      style="position:absolute;top:calc(env(safe-area-inset-top,44px) + 12px);right:16px;
              background:rgba(255,255,255,.15);backdrop-filter:blur(8px);border:none;
              color:#fff;width:36px;height:36px;border-radius:50%;font-size:16px;
              cursor:pointer;display:flex;align-items:center;justify-content:center;
@@ -655,7 +667,9 @@ const LANG = {
     'btn.regenerate':'↺ Rigenera','btn.retry':'Riprova','btn.get_advice':'Ottieni consiglio',
     'btn.show':'Mostra','btn.hide':'Nascondi','btn.remove_key':'Rimuovi Chiave',
     'btn.save_budget':'Salva Budget','btn.prev_month':'Mese precedente','btn.next_month':'Mese successivo',
-    'misc.streak_days':'gg','toast.enter_rate':'Inserisci il cambio','form.rate_note':'Inserisci il cambio: lo ricordo per i prossimi scontrini.','toast.export_error':'Esportazione non riuscita',
+    'misc.streak_days':'gg','btn.ai_allow':'Consenti',
+    'confirm.ai_claude':'Per il consiglio, Slippy invia negozi, importi, categorie e prodotti a Claude (Anthropic) con la tua chiave. Consenti?',
+    'confirm.ai_gemini':'Per leggerlo, Slippy invia la foto dello scontrino a Gemini (Google) con la tua chiave. Consenti?','toast.enter_rate':'Inserisci il cambio','form.rate_note':'Inserisci il cambio: lo ricordo per i prossimi scontrini.','toast.export_error':'Esportazione non riuscita',
     'onb.skip':'Salta','onb.next':'Avanti','onb.start':'Inizia',
     'onb.1_title':'Ogni scontrino al suo posto','onb.1_text':'Aggiungi uno scontrino in pochi secondi, con foto, prodotti e note. La categoria si sceglie da sola.',
     'onb.2_title':'Capisci dove vanno i tuoi soldi','onb.2_text':'Dashboard mensile, calendario delle spese, previsione di fine mese e avvisi quando ti avvicini al budget.',
@@ -713,7 +727,7 @@ const LANG = {
     'set.version':'Versione','set.language':'Lingua','set.ai_engine':'Analisi AI',
     'set.currency_note':'Usata in tutti i totali e nel budget.',
     'set.budget_note':'Imposta un budget mensile per monitorare la spesa nella Dashboard.',
-    'set.claude_note':'Salvata nel browser. Ottieni la tua su console.anthropic.com.',
+    'set.claude_note':'Resta su questo dispositivo. Ottieni la tua su console.anthropic.com.',
     'set.gemini_ph':'Gemini API Key (aistudio.google.com)',
     'set.gemini_note':'Gratuita su aistudio.google.com — abilita l\'analisi automatica degli scontrini.',
     'set.data_note':'I dati sono archiviati localmente sul tuo dispositivo.',
@@ -771,7 +785,9 @@ const LANG = {
     'btn.regenerate':'↺ Regenerate','btn.retry':'Retry','btn.get_advice':'Get advice',
     'btn.show':'Show','btn.hide':'Hide','btn.remove_key':'Remove Key',
     'btn.save_budget':'Save Budget','btn.prev_month':'Previous month','btn.next_month':'Next month',
-    'misc.streak_days':'d','toast.enter_rate':'Enter the exchange rate','form.rate_note':'Enter the exchange rate: it is remembered for next time.','toast.export_error':'Export failed',
+    'misc.streak_days':'d','btn.ai_allow':'Allow',
+    'confirm.ai_claude':'To give advice, Slippy sends stores, amounts, categories and items to Claude (Anthropic) using your key. Allow?',
+    'confirm.ai_gemini':'To read it, Slippy sends the receipt photo to Gemini (Google) using your key. Allow?','toast.enter_rate':'Enter the exchange rate','form.rate_note':'Enter the exchange rate: it is remembered for next time.','toast.export_error':'Export failed',
     'onb.skip':'Skip','onb.next':'Next','onb.start':'Get started',
     'onb.1_title':'Every receipt in its place','onb.1_text':'Add a receipt in seconds, with photo, items and notes. The category picks itself.',
     'onb.2_title':'See where your money goes','onb.2_text':'Monthly dashboard, spending calendar, end-of-month forecast and alerts when you near your budget.',
@@ -829,7 +845,7 @@ const LANG = {
     'set.version':'Version','set.language':'Language','set.ai_engine':'AI Analysis',
     'set.currency_note':'Used in all totals and budget.',
     'set.budget_note':'Set a monthly budget to monitor spending in the Dashboard.',
-    'set.claude_note':'Saved in browser. Get yours at console.anthropic.com.',
+    'set.claude_note':'Stays on this device. Get yours at console.anthropic.com.',
     'set.gemini_ph':'Gemini API Key (aistudio.google.com)',
     'set.gemini_note':'Free at aistudio.google.com — enables automatic receipt analysis.',
     'set.data_note':'Data is stored locally on your device.',
@@ -1086,7 +1102,7 @@ function openManualEntry() {
     <div class="fsec" id="items-fsec">
       <div class="fhdr" style="display:flex;justify-content:space-between;align-items:center">
         <span>${t('form.products')}</span>
-        <button type="button" style="background:none;border:none;color:var(--accent);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;padding:0" onclick="addItemRow()">${t('form.add_item')}</button>
+        <button type="button" class="add-item" onclick="addItemRow()">${t('form.add_item')}</button>
       </div>
       <div id="items-rows"></div>
     </div>
@@ -1154,6 +1170,7 @@ function gotoTab(tab) {
   const ids = ['d', 'r', 's'];
   ids.forEach(id => document.getElementById('v' + id).classList.toggle('on', id === tab));
   document.querySelectorAll('.tab').forEach((el, i) => el.classList.toggle('on', ids[i] === tab));
+  document.body.classList.toggle('tab-s', tab === 's');
   if (tab === 'd') renderDashboard();
   if (tab === 'r') renderReceipts();
   if (tab === 's') renderSettings();
@@ -1248,6 +1265,7 @@ async function analyzeWithAI() {
   const key = state.settings.geminiKey;
   if (!key) { toast(t('toast.need_gemini_key')); return; }
   if (!state.pendingPhoto) { toast(t('toast.need_photo')); return; }
+  if (!aiAllowed('gemini', analyzeWithAI)) return;
 
   const btn = document.getElementById('ai-btn');
   if (btn) btn.textContent = t('btn.analyzing');
@@ -1438,7 +1456,7 @@ function renderWeekSection(allRx) {
   const thisT = thisW.reduce((s,r)=>s+(r.totalAmount||0),0);
   const lastT = lastW.reduce((s,r)=>s+(r.totalAmount||0),0);
   const diff  = lastT > 0 ? ((thisT - lastT) / lastT * 100) : null;
-  const dc    = diff !== null ? (diff > 0 ? 'var(--red)' : 'var(--green)') : '';
+  const dc    = diff !== null ? (diff > 0 ? 'var(--red-txt)' : 'var(--green-txt)') : '';
 
   // Daily bar chart Mon–Sun
   const dayLabels = t('days.short').split(',');
@@ -1518,7 +1536,7 @@ function showEditForm(id) {
     <div class="fsec">
       <div class="fhdr" style="display:flex;justify-content:space-between;align-items:center">
         <span>${t('form.products')}</span>
-        <button type="button" style="background:none;border:none;color:var(--accent);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;padding:0" onclick="addItemRow()">${t('form.add_item')}</button>
+        <button type="button" class="add-item" onclick="addItemRow()">${t('form.add_item')}</button>
       </div>
       <div id="items-rows">${(r.items || []).map((it, i) => `<div class="frow" style="gap:8px">${itemRowHTML(i, it.name, it.price ?? it.amount)}</div>`).join('')}</div>
     </div>
@@ -1619,15 +1637,15 @@ function sparklineSVG(data) {
     : '').join('');
 
   const labels = pts.map(p =>
-    `<text x="${p.x.toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="9"
+    `<text x="${p.x.toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="11"
       fill="${p.isCurrent ? 'var(--accent)' : 'var(--lbl2)'}"
       font-weight="${p.isCurrent ? '700' : '400'}"
       font-family="-apple-system,sans-serif">${p.label}</text>`).join('');
 
   const curr = pts.find(p => p.isCurrent);
   const currAmt = curr && curr.total > 0
-    ? `<text x="${curr.x.toFixed(1)}" y="${(curr.y - 8).toFixed(1)}" text-anchor="middle"
-        font-size="9" font-weight="700" fill="var(--accent)"
+    ? `<text x="${W - 2}" y="${(curr.y - 8).toFixed(1)}" text-anchor="end"
+        font-size="11" font-weight="700" fill="var(--accent)"
         font-family="-apple-system,sans-serif">${fmt(curr.total)}</text>`
     : '';
 
@@ -1770,7 +1788,7 @@ function renderBudgetSection(spent, budget) {
         stroke-linecap="round" data-dash="${dash}" data-circ="${circ}"/>
       <text x="50" y="46" text-anchor="middle" dominant-baseline="middle"
         font-size="18" font-weight="800" style="fill:var(--lbl)">${pctRound}%</text>
-      <text x="50" y="62" text-anchor="middle" font-size="9" style="fill:var(--lbl2)">budget</text>
+      <text x="50" y="62" text-anchor="middle" font-size="11" style="fill:var(--lbl2)">budget</text>
     </svg>
     <div class="budget-info">
       <div class="budget-lbl">${t('dash.budget')}</div>
@@ -1873,6 +1891,7 @@ function renderYearlySection() {
 // ── RENDER: DASHBOARD ─────────────────────────────────────────
 function renderDashboard() {
   const el = document.getElementById('vd');
+  document.body.classList.toggle('no-receipts', !state.receipts.length);
   const mo = state.dashMonth;
   const prevMo = new Date(mo.getFullYear(), mo.getMonth() - 1, 1);
 
@@ -1901,7 +1920,7 @@ function renderDashboard() {
 
   const chartSection = catRows.length > 0 ? `
   <div class="card chart-card">
-    <div class="chart-title">${t('dash.by_category')} <span style="font-size:9px;opacity:.5;font-weight:400;text-transform:none">${t('dash.cat_tap')}</span></div>
+    <div class="chart-title">${t('dash.by_category')} <span style="font-size:11px;font-weight:400;text-transform:none">${t('dash.cat_tap')}</span></div>
     ${catRows.map(({ cat, amt }, i) => `
     <div class="brow" onclick="gotoTab('r');setFilter('${cat.id}')" style="cursor:pointer">
       <span class="bico">${cat.icon}</span>
@@ -2145,7 +2164,7 @@ function renderReceipts(q) {
               <div class="rn">${esc(r.storeName || t('misc.store'))}${badge}</div>
               <div class="rs">${r.imageDataURL ? `${cat.icon} ` : ''}${esc(catName(cat))} · ${fmtDate(r.date || r.createdAt)}${r.note ? `<span class="note-pip"> · 📝</span>` : ''}${r.foreign ? ` · ${fmt(r.foreign.amount, r.foreign.code)}` : ''}</div>
             </div>
-            <div class="ra" style="color:${cat.color}">${fmt(r.totalAmount || 0)}</div>
+            <div class="ra">${fmt(r.totalAmount || 0)}</div>
           </div>
         </div>`;
       });
@@ -2190,7 +2209,7 @@ function buildDetailHTML(id) {
 
   const chipsHTML = CATS.map(c => `
   <button class="chip ${c.id === r.category ? 'sel' : ''}"
-    style="${c.id === r.category ? 'background:' + c.color + ';' : ''}"
+    style="${c.id === r.category ? `background:${c.color}38;box-shadow:inset 0 0 0 1.5px ${c.color}` : ''}"
     onclick="setCategory('${id}','${c.id}')">${c.icon} ${catName(c)}</button>`).join('');
 
   const itemsHTML = (r.items || []).length > 0 ? `
@@ -2347,7 +2366,7 @@ function renderSettings() {
       <span class="sw ${state.settings.notify !== false ? 'on' : ''}"><i></i></span>
     </div>
     <div class="snote">${t('set.budget_note')} ${t('set.notify_note')}</div>
-    <button class="btn btn-p" style="margin-top:8px" onclick="saveBudget()">${t('btn.save_budget')}</button>
+    <button class="btn btn-p" style="margin:12px 0 0;width:100%" onclick="saveBudget()">${t('btn.save_budget')}</button>
   </div>
   <div class="ssel">
     <div class="sshdr">${t('set.claude')}</div>
@@ -2422,7 +2441,7 @@ function renderSettings() {
     <div class="srow si-row">
       <div class="si-ico" style="background:#5E5CE622">✦</div>
       <span class="slbl">${t('set.version')}</span>
-      <span class="sval">3.0 PWA</span>
+      <span class="sval">1.0</span>
     </div>
     <div class="srow si-row">
       <div class="si-ico" style="background:#FF950022">🤖</div>
@@ -2690,6 +2709,7 @@ async function fetchTip(receiptId) {
     toast(t('toast.need_claude_key'));
     return;
   }
+  if (!aiAllowed('claude', () => fetchTip(receiptId))) return;
 
   if (tipEl) tipEl.innerHTML = `
     <div class="ai-hdr"><span style="font-size:16px">✦</span><h3>${t('dash.ai_tip')}</h3><span class="ai-badge">Claude</span></div>

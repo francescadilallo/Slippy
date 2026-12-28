@@ -55,7 +55,7 @@ OPTIONAL AI FEATURES
 If you add your own API key (Gemini or Claude) you can read receipt photos automatically and get tips and monthly analysis. Without a key, everything else works normally.
 
 ## App Review notes
-Slippy needs no login. All data is stored locally on the device (IndexedDB/localStorage), including receipt photos. Native features: document scanner with on-device text recognition (Vision), photo library, haptic feedback, local notifications for budget alerts. AI features are optional and disabled until the user enters their own API key in Settings; to test without a key, use "+" to add a receipt manually and set a budget in Settings to see alerts.
+Slippy needs no login. All data is stored locally on the device (IndexedDB/localStorage), including receipt photos. Native features: document scanner with on-device text recognition (Vision), photo library, haptic feedback, local notifications for budget alerts. AI features are optional, disabled until the user enters their own API key in Settings, and ask for explicit permission before sending anything to Anthropic or Google; to test without a key, use "+" to add a receipt manually and set a budget in Settings to see alerts.
 
 ## Privacy "nutrition label"
 Data collected by the developer: **None.** (No analytics, no accounts, no servers.) If the user enables AI with their own key, content is sent directly to Google/Anthropic under the user's own account. Describe that in the review notes and the privacy policy (already in `docs/privacy.html`).
