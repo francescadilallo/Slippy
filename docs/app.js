@@ -1077,7 +1077,7 @@ function openManualEntry() {
       <div class="fhdr">${t('form.store')}</div>
       <div class="frow" style="border-radius:var(--r)">
         <input class="finp" style="text-align:left;flex:1" id="mn"
-          placeholder="${t('form.store_ph')}" oninput="autoCategory(this.value)" autofocus/>
+          placeholder="${t('form.store_ph')}" oninput="autoCategory(this.value)" ${nativePlugin('ReceiptScanner') ? '' : 'autofocus'}/>
       </div>
     </div>
     <div class="fsec">
@@ -1182,6 +1182,7 @@ function openScanner() {
 
 // On-device reading, iPhone app only: fills the fields the user has not typed in
 function fillFromScan(lines) {
+  document.activeElement?.blur();
   const found = ReceiptParser.parse(lines);
   const put = (id, value) => {
     const el = document.getElementById(id);
