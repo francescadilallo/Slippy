@@ -1052,8 +1052,8 @@ function applyPendingPhoto(url) {
 // ── ITEM ROW HELPER ───────────────────────────────────────────
 function itemRowHTML(i, name, price) {
   return `
-    <input class="finp" style="text-align:left;flex:1" placeholder="${t('form.product_ph')}" id="itn${i}" value="${esc(name || '')}"/>
-    <input class="finp" style="flex:0 0 84px;text-align:right" type="number" step="0.01" placeholder="0.00" id="ita${i}" inputmode="decimal" value="${price != null && !isNaN(price) ? Number(price).toFixed(2) : ''}"/>`;
+    <input class="finp" style="text-align:left;flex:1" placeholder="${t('form.product_ph')}" aria-label="${t('form.product_ph')}" id="itn${i}" value="${esc(name || '')}"/>
+    <input class="finp" style="flex:0 0 84px;text-align:right" type="number" step="0.01" placeholder="0.00" aria-label="${t('form.total')}" id="ita${i}" inputmode="decimal" value="${price != null && !isNaN(price) ? Number(price).toFixed(2) : ''}"/>`;
 }
 function addItemRow(name, price) {
   const container = document.getElementById('items-rows');
@@ -1095,12 +1095,12 @@ function moneyFieldsHTML(totalId, r) {
       <div class="frow" style="border-radius:var(--r) var(--r) 0 0">
         <select class="finp cur-sel" id="mcur" aria-label="${t('set.currency')}" onchange="updateRateRow('${totalId}')">${CURRENCIES.map(c =>
           `<option value="${c.code}" ${c.code === cur ? 'selected' : ''}>${c.symbol === c.code ? '' : c.symbol + ' '}${c.code}</option>`).join('')}</select>
-        <input class="finp" id="${totalId}" type="number" step="0.01" placeholder="0.00" inputmode="decimal"
+        <input class="finp" id="${totalId}" aria-label="${t('form.total')}" type="number" step="0.01" placeholder="0.00" inputmode="decimal"
           value="${amount}" oninput="updateRateRow('${totalId}',true)"/>
       </div>
       <div class="frow" id="rate-row" style="${cur === mainCur() ? 'display:none' : ''}">
         <span class="flbl" id="rate-lbl">1 ${cur} =</span>
-        <input class="finp" id="mrate" type="number" step="any" placeholder="0.00" inputmode="decimal"
+        <input class="finp" id="mrate" aria-labelledby="rate-lbl" type="number" step="any" placeholder="0.00" inputmode="decimal"
           value="${rate}" oninput="updateRateRow('${totalId}',true)"/>
         <span class="flbl" style="min-width:0;padding-left:8px">${mainCur()}</span>
       </div>
@@ -1161,7 +1161,7 @@ function openManualEntry() {
     : '';
   openOverlay('oscanner', `
   <div class="nav-row">
-    <button class="back-btn" onclick="leaveNewReceipt()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
+    <button class="back-btn" onclick="leaveNewReceipt()" aria-label="${t('btn.back')}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
     <h2>${t('overlay.new_receipt')}</h2>
     <button class="nav-act" onclick="saveManualEntry()">${t('btn.save')}</button>
   </div>
@@ -1172,7 +1172,7 @@ function openManualEntry() {
     <div class="fsec">
       <div class="fhdr">${t('form.store')}</div>
       <div class="frow" style="border-radius:var(--r)">
-        <input class="finp" style="text-align:left;flex:1" id="mn"
+        <input class="finp" style="text-align:left;flex:1" id="mn" aria-label="${t('form.store')}"
           placeholder="${t('form.store_ph')}" oninput="autoCategory(this.value)" ${nativePlugin('ReceiptScanner') ? '' : 'autofocus'}/>
       </div>
     </div>
@@ -1187,13 +1187,13 @@ function openManualEntry() {
     <div class="fsec">
       <div class="fhdr">${t('form.date')}</div>
       <div class="frow" style="border-radius:var(--r)">
-        <input class="finp" id="md" type="date" value="${today}" data-auto="${today}"/>
+        <input class="finp" id="md" aria-label="${t('form.date')}" type="date" value="${today}" data-auto="${today}"/>
       </div>
     </div>
     <div class="fsec">
       <div class="fhdr">${t('form.category')}</div>
       <div class="frow" style="border-radius:var(--r)">
-        <select class="finp" id="mc">${catsOpt}</select>
+        <select class="finp" id="mc" aria-label="${t('form.category')}">${catsOpt}</select>
       </div>
     </div>
     <div class="fsec" id="items-fsec">
@@ -1206,7 +1206,7 @@ function openManualEntry() {
     <div class="fsec">
       <div class="fhdr">${t('form.notes_opt')}</div>
       <div class="frow" style="border-radius:var(--r)">
-        <input class="finp" style="text-align:left;flex:1" id="mnote"
+        <input class="finp" style="text-align:left;flex:1" id="mnote" aria-label="${t('form.notes')}"
           placeholder="${t('form.note_ph')}"/>
       </div>
     </div>
@@ -1317,7 +1317,7 @@ async function openPrivacy(e) {
   page.firstElementChild.remove();
   openOverlay('odetail', `
   <div class="nav-row">
-    <button class="back-btn" onclick="closeOverlay('odetail')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg> ${t('btn.back')}</button>
+    <button class="back-btn" onclick="closeOverlay('odetail')" aria-label="${t('btn.back')}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg> ${t('btn.back')}</button>
     <h2>${t('set.privacy')}</h2><span style="min-width:60px"></span>
   </div>
   <div class="privacy">${page.innerHTML}</div>`);
@@ -1682,7 +1682,7 @@ function showEditForm(id) {
     <div class="fsec">
       <div class="fhdr">${t('form.store')}</div>
       <div class="frow" style="border-radius:var(--r)">
-        <input class="finp" style="text-align:left;flex:1" id="en" value="${esc(r.storeName||'')}"/>
+        <input class="finp" style="text-align:left;flex:1" id="en" aria-label="${t('form.store')}" value="${esc(r.storeName||'')}"/>
       </div>
     </div>
     <div class="fsec">
@@ -1692,13 +1692,13 @@ function showEditForm(id) {
     <div class="fsec">
       <div class="fhdr">${t('form.date')}</div>
       <div class="frow" style="border-radius:var(--r)">
-        <input class="finp" id="ed" type="date" value="${r.date||''}"/>
+        <input class="finp" id="ed" aria-label="${t('form.date')}" type="date" value="${r.date||''}"/>
       </div>
     </div>
     <div class="fsec">
       <div class="fhdr">${t('form.category')}</div>
       <div class="frow" style="border-radius:var(--r)">
-        <select class="finp" id="ec">${catsOpt}</select>
+        <select class="finp" id="ec" aria-label="${t('form.category')}">${catsOpt}</select>
       </div>
     </div>
     <div class="fsec">
@@ -1711,7 +1711,7 @@ function showEditForm(id) {
     <div class="fsec">
       <div class="fhdr">${t('form.notes')}</div>
       <div class="frow" style="border-radius:var(--r)">
-        <input class="finp" style="text-align:left;flex:1" id="enote"
+        <input class="finp" style="text-align:left;flex:1" id="enote" aria-label="${t('form.notes')}"
           placeholder="${t('form.note_ph')}" value="${esc(r.note||'')}"/>
       </div>
     </div>
@@ -2192,11 +2192,11 @@ function renderDashboard() {
       <button onclick="shiftMonth(1)" ${nextDisabled} aria-label="${t('btn.next_month')}">›</button>
     </div>
     <div class="s-lbl">${t('dash.spending')}</div>
-    <div class="s-amt">${fmt(total)}</div>
+    <div class="s-amt" style="--n:${fmt(total).length}">${fmt(total)}</div>
     ${deltaStr}
     <div class="s-stats">
       <div class="sp"><div class="sp-v">${thisRx.length}</div><div class="sp-l">${t('dash.receipts')}</div></div>
-      <div class="sp"><div class="sp-v">${fmt(avg)}</div><div class="sp-l">${t('dash.average')}</div></div>
+      <div class="sp"><div class="sp-v" style="--n:${fmt(avg).length}">${fmt(avg)}</div><div class="sp-l">${t('dash.average')}</div></div>
       <div class="sp"><div class="sp-v">${catRows.length}</div><div class="sp-l">${t('dash.categories')}</div></div>
     </div>
     ${thisRx.length > 0 ? `<button class="spend-share-btn" onclick="shareMonthSummary('${mo.getFullYear()}-${mo.getMonth()}')">
@@ -2403,6 +2403,7 @@ function renderReceipts(q) {
   el.querySelector('h1').textContent = t('tab.receipts');
   el.querySelector('.rx-month-total').textContent = totalLine;
   inp.placeholder = t('rx.search_ph');
+  inp.setAttribute('aria-label', inp.placeholder);
   if (inp.value !== (state.searchQ || '')) inp.value = state.searchQ || '';
   clear.style.display = state.searchQ ? '' : 'none';
   clear.setAttribute('aria-label', t('aria.clear_search'));
@@ -2456,7 +2457,7 @@ function buildDetailHTML(id) {
 
   return `
   <div class="nav-row">
-    <button class="back-btn" onclick="closeOverlay('odetail')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg> ${t('btn.back')}</button>
+    <button class="back-btn" onclick="closeOverlay('odetail')" aria-label="${t('btn.back')}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg> ${t('btn.back')}</button>
     <h2>${t('overlay.receipt')}</h2>
     <div style="display:flex;gap:6px;align-items:center">
       <button class="back-btn share-btn" onclick="shareReceipt('${id}')" title="${t('dash.share')}">
@@ -2573,7 +2574,7 @@ function renderSettings() {
     <div class="srow si-row" style="border-radius:var(--r)">
       <div class="si-ico" style="background:#34C75922">💰</div>
       <span class="slbl">${t('set.budget_lbl', {sym: currSym()})}</span>
-      <input class="kinp" id="budgetInp" type="number" min="0" step="10"
+      <input class="kinp" id="budgetInp" aria-label="${t('set.budget_lbl', {sym: currSym()})}" type="number" min="0" step="10"
         placeholder="0" value="${budget > 0 ? budget : ''}"
         style="text-align:right;font-size:16px;font-family:inherit;color:var(--accent);max-width:90px"/>
     </div>
@@ -2588,7 +2589,7 @@ function renderSettings() {
   <div class="ssel">
     <div class="sshdr">${t('set.claude')}</div>
     <div class="srow" style="flex-direction:column;align-items:stretch;gap:10px;padding:14px 16px">
-      <input class="kinp" id="apik" type="password"
+      <input class="kinp" id="apik" aria-label="${t('set.claude')}" type="password"
         placeholder="sk-ant-…" value="${esc(key)}"
         autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
       <div style="display:flex;gap:8px">
@@ -2606,7 +2607,7 @@ function renderSettings() {
     <div class="sshdr">${t('set.ai')}</div>
     <div class="fsec" style="margin:0">
       <div class="frow" style="border-radius:var(--r) var(--r) 0 0">
-        <input class="finp" style="text-align:left;flex:1" id="gemini-key"
+        <input class="finp" style="text-align:left;flex:1" id="gemini-key" aria-label="Gemini API Key"
           type="password" placeholder="${t('set.gemini_ph')}"
           value="${esc(state.settings.geminiKey || '')}"/>
       </div>

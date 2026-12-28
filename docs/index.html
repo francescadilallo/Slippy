@@ -123,13 +123,13 @@ body.tab-s #fab,body.no-receipts #vd.on~#fab{display:none}
 .spend-mrow span{font-size:13px;font-weight:600;color:rgba(255,255,255,.75);letter-spacing:.02em}
 /* amount typography */
 .s-lbl{font-size:11px;color:rgba(255,255,255,.7);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
-.s-amt{font-size:52px;font-weight:700;color:#fff;letter-spacing:-2.5px;line-height:1.05;
+.s-amt{font-size:min(52px,calc((min(100vw,430px) - 72px)*1.72/var(--n,8)));font-weight:700;color:#fff;letter-spacing:-.048em;white-space:nowrap;line-height:1.05;
   margin:6px 0 4px;font-variant-numeric:tabular-nums}
 .s-delta{font-size:12px;font-weight:500;margin-bottom:2px}
 .s-stats{display:flex;border-top:.5px solid rgba(255,255,255,.12);margin-top:16px;padding-top:14px}
-.sp{flex:1;text-align:center}
+.sp{flex:1;min-width:0;text-align:center}
 .sp+.sp{border-left:.5px solid rgba(255,255,255,.12)}
-.sp-v{font-size:16px;font-weight:700;color:#fff}
+.sp-v{white-space:nowrap;line-height:20px;font-size:min(16px,calc((min(100vw,430px) - 72px)*.53/var(--n,4)));font-weight:700;color:#fff}
 .sp-l{font-size:11px;color:rgba(255,255,255,.7);margin-top:3px;font-weight:600;
   letter-spacing:.06em;text-transform:uppercase}
 .spend-share-btn{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.08);
@@ -488,7 +488,7 @@ select.finp{-webkit-appearance:none;cursor:pointer}
 .forecast-card{margin:10px 16px 0;padding:16px 18px}
 .forecast-lbl{font-size:11px;font-weight:600;text-transform:uppercase;
   letter-spacing:.6px;color:var(--lbl2);margin-bottom:6px}
-.forecast-main{display:flex;align-items:baseline;gap:12px;margin-bottom:4px}
+.forecast-main{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px;margin-bottom:4px}
 .forecast-amt{font-size:28px;font-weight:700;letter-spacing:-.5px;
   font-variant-numeric:tabular-nums}
 .forecast-rate{font-size:14px;font-weight:600;color:var(--lbl2);font-variant-numeric:tabular-nums}
