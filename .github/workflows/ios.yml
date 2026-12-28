@@ -31,6 +31,8 @@ jobs:
 
   simulatore:
     name: Simulatore
+    permissions:
+      contents: write
     runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
@@ -57,9 +59,12 @@ jobs:
           riga=$(grep -a SLIPPY_RESULT /tmp/app.txt | head -1 | tr -d '\r')
           echo "::notice::${riga:-nessuna risposta}"
           case "$riga" in *'"mn":"Coles","mt":"52.35","md":"2026-11-05"'*) ;; *) tail -30 /tmp/app.txt; echo "::error::Lettura dello scontrino non riuscita"; exit 1;; esac
-      - uses: actions/upload-artifact@v4
+      - name: Salva le schermate nel branch ios-anteprime
         if: always()
-        with:
-          name: avvio
-          path: '*.png'
-          if-no-files-found: ignore
+        run: |
+          mkdir -p out && cp ./*.png out/ 2>/dev/null || exit 0
+          export GIT_DIR="$GITHUB_WORKSPACE/.git" GIT_WORK_TREE="$GITHUB_WORKSPACE/out" GIT_INDEX_FILE="$RUNNER_TEMP/indice"
+          export GIT_AUTHOR_NAME="github-actions[bot]" GIT_COMMITTER_NAME="github-actions[bot]"
+          export GIT_AUTHOR_EMAIL="github-actions[bot]@users.noreply.github.com" GIT_COMMITTER_EMAIL="github-actions[bot]@users.noreply.github.com"
+          cd out && git add -A .
+          git push --force origin "$(git commit-tree "$(git write-tree)" -m "Schermate di $GITHUB_SHA"):refs/heads/ios-anteprime"
