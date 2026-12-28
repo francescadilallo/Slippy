@@ -92,8 +92,13 @@ public final class ReceiptScannerPlugin: CAPPlugin, CAPBridgedPlugin {
         return observations.compactMap { observation -> [String: Any]? in
             guard let text = observation.topCandidates(1).first?.string else { return nil }
             let box = observation.boundingBox
-            return ["text": text, "x": Double(box.minX), "y": Double(1 - box.maxY) + Double(page),
-                    "w": Double(box.width), "h": Double(box.height)]
+            // pendenza della riga: serve a raddrizzare le foto storte
+            let run = observation.topRight.x - observation.topLeft.x
+            let slope = run > 0.001 ? Double((observation.topLeft.y - observation.topRight.y) / run) : 0
+            // altezza vera del testo: quella del riquadro cresce con l'inclinazione
+            let height = min(Double(box.height), abs(Double(observation.topLeft.y - observation.bottomLeft.y)))
+            return ["text": text, "x": Double(box.minX), "y": Double(1 - box.midY) - height / 2 + Double(page),
+                    "w": Double(box.width), "h": height, "slope": slope, "page": page]
         }
     }
 

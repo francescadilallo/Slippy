@@ -5,7 +5,10 @@ const today = new Date(2026, 11, 28);
 // "label | amount" = two separate text blocks on the same row; a leading # = large print
 const receipt = s => s.trim().split('\n').flatMap((row, i) => row.trim().split('|').map((text, j) => ({
   text: text.replace('#', '').trim(), x: j ? 0.75 : 0.05, y: i * 0.03 + j * 0.002, w: 0.2, h: text.includes('#') ? 0.03 : 0.018 })));
-const check = (name, s, want) => test(name, () => assert.deepStrictEqual(parse(receipt(s), today), want));
+const check = (name, s, want) => test(name, () => {
+  const found = parse(receipt(s), today);
+  assert.deepStrictEqual(Object.fromEntries(Object.keys(want).map(k => [k, found[k]])), want);
+});
 
 check('supermercato italiano', `
   #ESSELUNGA S.P.A.
@@ -61,4 +64,91 @@ check('senza etichetta il totale resta vuoto', `
   Caffe | 1,20
   Brioche | 1,50`, { store: 'Bar Sport', date: null, total: null, currency: null });
 
-test('nessun testo', () => assert.deepStrictEqual(parse([], today), { store: null, date: null, total: null, currency: null }));
+check('nome del titolare sotto il negozio, "Total for 3 items"', `
+  BAR CENTRALE
+  #di Rossi Mario & C. S.N.C.
+  P.I. 01234567890
+  Total for 3 items: | 20,35
+  27/12/2026 08:11`, { store: 'Bar Centrale', date: '2026-12-27', total: 20.35, currency: 'EUR' });
+
+test('foto storta: ogni etichetta resta con il suo importo', () => {
+  const rows = [['Trattoria Da Gino'], ['CARBONARA', '13,00'], ['TIRAMISU', '6,50'], ['TOTALE EURO', '42,00'], ['Carta di credito', '42,00'], ['24/12/26']];
+  for (const slope of [-0.12, -0.05, 0.05, 0.12]) {
+    const lines = rows.flatMap((row, i) => row.map((text, j) => {
+      const x = j ? 0.75 : 0.1, w = j ? 0.1 : 0.3;
+      return { text, x, w, h: 0.02, y: 0.2 + i * 0.03 + slope * (x + w / 2), slope, page: 0 };
+    }));
+    const { total, store } = parse(lines, today);
+    assert.deepStrictEqual({ total, store }, { total: 42, store: 'Trattoria Da Gino' }, `pendenza ${slope}`);
+  }
+});
+
+check('Balance, nome su due righe, prodotti con quantità', `
+  BLUE STEAKHOUSE
+  MIDTOWN
+  A.B.N. = 11 222 333 444
+  DATE: 29/07/2026 | TIME: 10:21 PM
+  Sweet Potato Fries 2 | 26.00
+  Scotch Fillet 300G 1 | 59.00
+  Subtotal: | $85.00
+  Balance: | $85.00
+  Total Includes: GST of | $7.73`, { store: 'Blue Steakhouse Midtown', date: '2026-07-29', total: 85, currency: 'AUD',
+  items: [{ name: '2 × Sweet Potato Fries', price: 26 }, { name: 'Scotch Fillet 300G', price: 59 }] });
+
+check('$ letto come 8, supplemento', `
+  Pizzeria Sole
+  ABN: 11 222 333 444
+  1 Margherita (Serve) | $35.90
+  3 Coke No Sugar (glass) | $15.00
+  Sub Total: $50.90
+  Surcharge (15.0%) $ 7.64
+  Total (inc GST): 858.54
+  26-07-2026`, { store: 'Pizzeria Sole', total: 58.54, items: [{ name: 'Margherita (Serve)', price: 35.9 }, { name: '3 × Coke No Sugar (glass)', price: 15 }] });
+
+check('un vero totale che inizia per 8 non si tocca', `
+  Hotel Mare
+  Camera | €700.00
+  Cena | €136.00
+  TOTALE | €836.00`, { total: 836 });
+
+check('lo sconto conta nella somma', `
+  Conad
+  PASTA 4% | 1,89
+  OLIO EVO 4% | 8,90
+  SCONTO | -0,79
+  TOTALE COMPLESSIVO | 10,00`, { total: 10, items: [{ name: 'PASTA', price: 1.89 }, { name: 'OLIO EVO', price: 8.9 }] });
+
+check('se la somma non torna i prodotti restano vuoti', `
+  Bar Sport
+  Caffe | 1,20
+  Brioche | 1,50
+  TOTALE | 9,90`, { total: 9.9, items: [] });
+
+test('conto e ricevuta della carta nella stessa foto', () => {
+  const side = (s, x0) => receipt(s).map(l => ({ ...l, x: x0 + l.x * 0.4, w: l.w * 0.4 }));
+  const card = side(`
+    PAYMENT SOLUTIONS
+    CEDAR BAR
+    Cardholder Receipt
+    22.07.2026 | 22:38
+    AID: | A0000000041010
+    Auth. Code: | 252739
+    EFT AUD: | 92.50
+    Surcharge AUD: | 1.30
+    TOTAL EFT AUD: | 93.80
+    TOTAL EFT EUR: | 59.62`, 0.02);
+  const bill = side(`
+    Cedar Melbourne
+    A.B.N. = 11 222 333 444
+    DATE: 22/07/2026
+    Rose Btl | 72.00
+    Beverage Total | $72.00
+    Banquet | 483.00
+    Food Total | $483.00
+    Subtotal: | $555.00
+    Balance: | $555.00`, 0.55);
+  const { store, total, paid, currency } = parse([...card, ...bill], today);
+  assert.deepStrictEqual({ store, total, paid, currency }, { store: 'Cedar Melbourne', total: 555, paid: 93.8, currency: 'AUD' });
+});
+
+test('nessun testo', () => assert.deepStrictEqual(parse([], today), { store: null, date: null, total: null, currency: null, items: [], paid: null }));

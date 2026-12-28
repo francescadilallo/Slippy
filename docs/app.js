@@ -717,6 +717,7 @@ const LANG = {
     'misc.streak_days':'gg','btn.ai_allow':'Consenti',
     'confirm.ai_claude':'Per il consiglio, Slippy invia negozi, importi, categorie e prodotti a Claude (Anthropic) con la tua chiave. Consenti?',
     'confirm.ai_gemini':'Per leggerlo, Slippy invia la foto dello scontrino a Gemini (Google) con la tua chiave. Consenti?','toast.enter_rate':'Inserisci il cambio','form.rate_note':'Inserisci il cambio: lo ricordo per i prossimi scontrini.','toast.export_error':'Esportazione non riuscita',
+    'form.two_amounts':'Nella foto ci sono due importi. Quale vuoi registrare?','form.bill_total':'Conto intero','form.card_paid':'Pagato con carta',
     'onb.skip':'Salta','onb.next':'Avanti','onb.start':'Inizia',
     'onb.1_title':'Ogni scontrino al suo posto','onb.1_text':'Aggiungi uno scontrino in pochi secondi, con foto, prodotti e note. La categoria si sceglie da sola.',
     'onb.2_title':'Capisci dove vanno i tuoi soldi','onb.2_text':'Dashboard mensile, calendario delle spese, previsione di fine mese e avvisi quando ti avvicini al budget.',
@@ -835,6 +836,7 @@ const LANG = {
     'misc.streak_days':'d','btn.ai_allow':'Allow',
     'confirm.ai_claude':'To give advice, Slippy sends stores, amounts, categories and items to Claude (Anthropic) using your key. Allow?',
     'confirm.ai_gemini':'To read it, Slippy sends the receipt photo to Gemini (Google) using your key. Allow?','toast.enter_rate':'Enter the exchange rate','form.rate_note':'Enter the exchange rate: it is remembered for next time.','toast.export_error':'Export failed',
+    'form.two_amounts':'This photo shows two amounts. Which one do you want to record?','form.bill_total':'Whole bill','form.card_paid':'Paid by card',
     'onb.skip':'Skip','onb.next':'Next','onb.start':'Get started',
     'onb.1_title':'Every receipt in its place','onb.1_text':'Add a receipt in seconds, with photo, items and notes. The category picks itself.',
     'onb.2_title':'See where your money goes','onb.2_text':'Monthly dashboard, spending calendar, end-of-month forecast and alerts when you near your budget.',
@@ -1002,7 +1004,7 @@ function applyPendingPhoto(url) {
 function itemRowHTML(i, name, price) {
   return `
     <input class="finp" style="text-align:left;flex:1" placeholder="${t('form.product_ph')}" id="itn${i}" value="${esc(name || '')}"/>
-    <input class="finp" style="width:72px;text-align:right" type="number" step="0.01" placeholder="0.00" id="ita${i}" inputmode="decimal" value="${price != null && !isNaN(price) ? Number(price).toFixed(2) : ''}"/>`;
+    <input class="finp" style="flex:0 0 84px;text-align:right" type="number" step="0.01" placeholder="0.00" id="ita${i}" inputmode="decimal" value="${price != null && !isNaN(price) ? Number(price).toFixed(2) : ''}"/>`;
 }
 function addItemRow(name, price) {
   const container = document.getElementById('items-rows');
@@ -1130,6 +1132,7 @@ function openManualEntry() {
     <div class="fsec">
       <div class="fhdr">${t('form.total')}</div>
       ${moneyFieldsHTML('mt')}
+      <div id="paid-choice"></div>
       <div class="qa-row">
         ${[5,10,15,20,30,50].map(v => `<button type="button" class="qa-chip" onclick="setQuickAmt('mt',${v})">${v}</button>`).join('')}
       </div>
@@ -1252,6 +1255,15 @@ function fillFromScan(lines) {
   if (cur) updateRateRow('mt', cur.value === mainCur());
   put('md', found.date);
   if (found.store) autoCategory(found.store);
+  const cat = document.getElementById('mc');
+  if (cat?.value === 'other' && lines.some(l => /\b(table|covers|guests|tavolo|coperti|coperto)\b/i.test(l.text))) cat.value = 'restaurants';
+  const rows = document.getElementById('items-rows');
+  if (rows && !rows.children.length) found.items.forEach(it => addItemRow(it.name, it.price));
+  const choice = document.getElementById('paid-choice');
+  if (choice) choice.innerHTML = found.paid && found.total ? `
+    <p>${t('form.two_amounts')}</p>
+    <div>${[['form.bill_total', found.total], ['form.card_paid', found.paid]].map(([k, v]) =>
+      `<button type="button" class="btn btn-s" onclick="setQuickAmt('mt',${v})">${t(k)}<b>${v.toFixed(2)}</b></button>`).join('')}</div>` : '';
   toast(t(found.total != null ? 'toast.prefilled' : found.store || found.date ? 'toast.scan_no_total' : 'toast.scan_none'));
 }
 
@@ -1270,7 +1282,7 @@ async function triggerCapture(camera) {
   }
   if (cam) {
     try {
-      const p = await cam.getPhoto({ resultType: 'dataUrl', source: camera ? 'CAMERA' : 'PHOTOS', quality: 85, width: 1600, correctOrientation: true });
+      const p = await cam.getPhoto({ resultType: 'dataUrl', source: camera ? 'CAMERA' : 'PHOTOS', quality: 85, width: 2400, correctOrientation: true });
       if (!p?.dataUrl) return;
       applyPendingPhoto(await resizeDataURL(p.dataUrl));
       if (scanner) {
@@ -1316,6 +1328,8 @@ function removePendingPhoto() {
   if (prev) prev.src = '';
   if (wrap) wrap.style.display = 'none';
   if (ph) ph.style.display = 'flex';
+  const choice = document.getElementById('paid-choice');
+  if (choice) choice.innerHTML = '';
 }
 
 async function analyzeWithAI() {
