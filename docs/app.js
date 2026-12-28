@@ -12,15 +12,15 @@ const MODELS = {
 // ── CATEGORIES ───────────────────────────────────────────────
 const CATS = [
   { id:'groceries', nameEn:'Groceries',   name:'Alimentari',    icon:'🛒', color:'#30D158',
-    kw:['supermercato','esselunga','carrefour','coop','lidl','aldi','pam','despar','conad','sigma','bennet','sma','eurospin','penny','tigros','famila','ipercoop','iper','simply','selex','alimentari','grocery','market','frutta','verdura','macelleria','panetteria','panificio','forno'] },
+    kw:['supermercato','woolworths','coles','iga ','harris farm','esselunga','carrefour','coop','lidl','aldi','pam','despar','conad','sigma','bennet','sma','eurospin','penny','tigros','famila','ipercoop','iper','simply','selex','alimentari','grocery','market','frutta','verdura','macelleria','panetteria','panificio','forno'] },
   { id:'restaurants', nameEn:'Restaurants', name:'Ristoranti',    icon:'🍽️', color:'#FF9500',
     kw:['ristorante','trattoria','osteria','pizzeria','bar ','caffè','café','restaurant','bistro','mcdonald','burger','kebab','sushi','piadineria','gelateria','pasticceria','bakery','coffee','starbucks','autogrill','self service'] },
   { id:'pharmacy', nameEn:'Pharmacy',    name:'Farmacia',      icon:'💊', color:'#FF3B30',
-    kw:['farmacia','pharmacy','parafarmacia','medical','salute','sanitá','lloyds','boots','docto'] },
+    kw:['farmacia','chemist','pharmacy','parafarmacia','medical','salute','sanitá','lloyds','boots','docto'] },
   { id:'fuel', nameEn:'Fuel',        name:'Carburante',    icon:'⛽', color:'#FF6B00',
-    kw:['eni','agip','q8','ip ','shell','tamoil','total','bp ','benzina','carburante','fuel','petrol','diesel','stazione di servizio','distributore'] },
+    kw:['eni','ampol','caltex','7-eleven','agip','q8','ip ','shell','tamoil','total','bp ','benzina','carburante','fuel','petrol','diesel','stazione di servizio','distributore'] },
   { id:'transport', nameEn:'Transport',   name:'Trasporti',     icon:'🚆', color:'#34AADC',
-    kw:['trenitalia','italo','flixbus','atm ','atac','bus','metro','taxi','uber','parking','parcheggio','autostrada','telepass','aeroporto','airport','ryanair','easyjet','alitalia','ita airways','volo','biglietto'] },
+    kw:['trenitalia','qantas','opal','13cabs','jetstar','italo','flixbus','atm ','atac','bus','metro','taxi','uber','parking','parcheggio','autostrada','telepass','aeroporto','airport','ryanair','easyjet','alitalia','ita airways','volo','biglietto'] },
   { id:'shopping', nameEn:'Shopping',    name:'Shopping',      icon:'🛍️', color:'#007AFF',
     kw:['amazon','zalando','h&m','zara','ikea','obi','leroy','bricofer','brico','decathlon','tiger','primark','shein','aliexpress','ebay','shopping','centrocommerciale'] },
   { id:'clothing', nameEn:'Clothing',    name:'Abbigliamento', icon:'👗', color:'#AF52DE',
@@ -45,6 +45,7 @@ const CURRENCIES = [
   { code:'SEK', nameEn:'Swedish Krona', symbol:'kr',  name:'Corona Svedese' },
   { code:'NOK', nameEn:'Norwegian Krone', symbol:'kr',  name:'Corona Norvegese' },
 ];
+function mainCur() { return state.settings.currency || 'EUR'; }
 function currSym() {
   const code = state.settings.currency || 'EUR';
   return CURRENCIES.find(c => c.code === code)?.symbol || code;
@@ -265,8 +266,7 @@ function saveLearned()  { try { localStorage.setItem('slippy_learned', JSON.stri
 
 // ── HELPERS ───────────────────────────────────────────────────
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
-function fmt(n) {
-  const code = state.settings.currency || 'EUR';
+function fmt(n, code = mainCur()) {
   const cur = CURRENCIES.find(c => c.code === code);
   const locale = { EUR:'it-IT', GBP:'en-GB', USD:'en-US', JPY:'ja-JP', CHF:'de-CH', CAD:'en-CA', AUD:'en-AU', DKK:'da-DK', SEK:'sv-SE', NOK:'nb-NO' }[code] || 'it-IT';
   const sym = cur?.symbol || code;
@@ -386,6 +386,7 @@ async function shareReceipt(id) {
     `${cat.icon} ${r.storeName || t('misc.store')}`,
     `${fmtDate(r.date || r.createdAt)} · ${catName(cat)}`,
     `${t('share.receipt_total')} ${fmt(r.totalAmount || 0)}`,
+    r.foreign ? foreignLine(r) : '',
     r.note ? `📝 ${r.note}` : '',
   ].filter(Boolean).join('\n');
 
@@ -654,7 +655,7 @@ const LANG = {
     'btn.regenerate':'↺ Rigenera','btn.retry':'Riprova','btn.get_advice':'Ottieni consiglio',
     'btn.show':'Mostra','btn.hide':'Nascondi','btn.remove_key':'Rimuovi Chiave',
     'btn.save_budget':'Salva Budget','btn.prev_month':'Mese precedente','btn.next_month':'Mese successivo',
-    'misc.streak_days':'gg','toast.export_error':'Esportazione non riuscita',
+    'misc.streak_days':'gg','toast.enter_rate':'Inserisci il cambio','form.rate_note':'Inserisci il cambio: lo ricordo per i prossimi scontrini.','toast.export_error':'Esportazione non riuscita',
     'onb.skip':'Salta','onb.next':'Avanti','onb.start':'Inizia',
     'onb.1_title':'Ogni scontrino al suo posto','onb.1_text':'Aggiungi uno scontrino in pochi secondi, con foto, prodotti e note. La categoria si sceglie da sola.',
     'onb.2_title':'Capisci dove vanno i tuoi soldi','onb.2_text':'Dashboard mensile, calendario delle spese, previsione di fine mese e avvisi quando ti avvicini al budget.',
@@ -770,7 +771,7 @@ const LANG = {
     'btn.regenerate':'↺ Regenerate','btn.retry':'Retry','btn.get_advice':'Get advice',
     'btn.show':'Show','btn.hide':'Hide','btn.remove_key':'Remove Key',
     'btn.save_budget':'Save Budget','btn.prev_month':'Previous month','btn.next_month':'Next month',
-    'misc.streak_days':'d','toast.export_error':'Export failed',
+    'misc.streak_days':'d','toast.enter_rate':'Enter the exchange rate','form.rate_note':'Enter the exchange rate: it is remembered for next time.','toast.export_error':'Export failed',
     'onb.skip':'Skip','onb.next':'Next','onb.start':'Get started',
     'onb.1_title':'Every receipt in its place','onb.1_text':'Add a receipt in seconds, with photo, items and notes. The category picks itself.',
     'onb.2_title':'See where your money goes','onb.2_text':'Monthly dashboard, spending calendar, end-of-month forecast and alerts when you near your budget.',
@@ -966,6 +967,54 @@ function readItemRows() {
 }
 
 // ── DUPLICATE DETECTION ───────────────────────────────────────
+function foreignLine(r) {
+  const f = r.foreign;
+  return `${fmt(f.amount, f.code)} · 1 ${f.code} = ${f.rate.toLocaleString(uiLocale(), { maximumFractionDigits: 6 })} ${f.base}`;
+}
+// ── RECEIPT CURRENCY ──────────────────────────────────────────
+// totalAmount is always in the main currency; r.foreign keeps what the receipt says
+function moneyFieldsHTML(totalId, r) {
+  const cur = r?.foreign?.code || mainCur();
+  const amount = r ? (r.foreign?.amount ?? r.totalAmount ?? 0).toFixed(2) : '';
+  const rate = r?.foreign?.rate || state.settings.rates?.[`${cur}-${mainCur()}`] || '';
+  return `
+      <div class="frow" style="border-radius:var(--r) var(--r) 0 0">
+        <select class="finp cur-sel" id="mcur" aria-label="${t('set.currency')}" onchange="updateRateRow('${totalId}')">${CURRENCIES.map(c =>
+          `<option value="${c.code}" ${c.code === cur ? 'selected' : ''}>${c.symbol === c.code ? '' : c.symbol + ' '}${c.code}</option>`).join('')}</select>
+        <input class="finp" id="${totalId}" type="number" step="0.01" placeholder="0.00" inputmode="decimal"
+          value="${amount}" oninput="updateRateRow('${totalId}',true)"/>
+      </div>
+      <div class="frow" id="rate-row" style="${cur === mainCur() ? 'display:none' : ''}">
+        <span class="flbl" id="rate-lbl">1 ${cur} =</span>
+        <input class="finp" id="mrate" type="number" step="any" placeholder="0.00" inputmode="decimal"
+          value="${rate}" oninput="updateRateRow('${totalId}',true)"/>
+        <span class="flbl" style="min-width:0;padding-left:8px">${mainCur()}</span>
+      </div>
+      <div class="rate-note" id="rate-note"></div>`;
+}
+function updateRateRow(totalId, keepRate) {
+  const cur = document.getElementById('mcur').value;
+  const rateEl = document.getElementById('mrate');
+  const foreign = cur !== mainCur();
+  document.getElementById('rate-row').style.display = foreign ? '' : 'none';
+  document.getElementById('rate-lbl').textContent = `1 ${cur} =`;
+  if (!keepRate) rateEl.value = state.settings.rates?.[`${cur}-${mainCur()}`] || '';
+  const converted = parseFloat(document.getElementById(totalId).value) * parseFloat(rateEl.value);
+  document.getElementById('rate-note').textContent = !foreign ? '' : converted > 0 ? `= ${fmt(converted)}` : t('form.rate_note');
+}
+// null = something is missing and the user has been told
+function readMoney(totalId) {
+  const amount = parseFloat(document.getElementById(totalId)?.value || '') || 0;
+  if (!(amount > 0)) { toast(t('toast.enter_total')); return null; }
+  const code = document.getElementById('mcur')?.value || mainCur();
+  if (code === mainCur()) return { total: amount };
+  const rate = parseFloat(document.getElementById('mrate')?.value || '') || 0;
+  if (!(rate > 0)) { toast(t('toast.enter_rate')); document.getElementById('mrate')?.focus(); return null; }
+  state.settings.rates = { ...state.settings.rates, [`${code}-${mainCur()}`]: rate };
+  saveSettings();
+  return { total: Math.round(amount * rate * 100) / 100, foreign: { code, amount, rate, base: mainCur() } };
+}
+
 function isDuplicate(name, total) {
   const now = Date.now();
   const window48h = 48 * 60 * 60 * 1000;
@@ -1017,13 +1066,9 @@ function openManualEntry() {
     </div>
     <div class="fsec">
       <div class="fhdr">${t('form.total')}</div>
-      <div class="frow" style="border-radius:var(--r) var(--r) 0 0">
-        <span class="flbl">${currSym()}</span>
-        <input class="finp" id="mt" type="number" step="0.01"
-          placeholder="0.00" inputmode="decimal"/>
-      </div>
+      ${moneyFieldsHTML('mt')}
       <div class="qa-row">
-        ${[5,10,15,20,30,50].map(v => `<button type="button" class="qa-chip" onclick="setQuickAmt('mt',${v})">${currSym()}${v}</button>`).join('')}
+        ${[5,10,15,20,30,50].map(v => `<button type="button" class="qa-chip" onclick="setQuickAmt('mt',${v})">${v}</button>`).join('')}
       </div>
     </div>
     <div class="fsec">
@@ -1061,31 +1106,31 @@ function openManualEntry() {
 
 function setQuickAmt(id, val) {
   const el = document.getElementById(id);
-  if (el) { el.value = val.toFixed(2); el.focus(); }
+  if (el) { el.value = val.toFixed(2); updateRateRow(id, true); el.focus(); }
 }
 
 function saveManualEntry() {
   const name  = (document.getElementById('mn')?.value || '').trim() || t('misc.store');
-  const total = parseFloat(document.getElementById('mt')?.value || '0') || 0;
   const date  = document.getElementById('md')?.value || localDateStr();
   const catId = document.getElementById('mc')?.value || 'other';
   const note  = (document.getElementById('mnote')?.value || '').trim();
 
-  if (!(total > 0)) { toast(t('toast.enter_total')); return; }
+  const money = readMoney('mt');
+  if (!money) return;
 
-  if (isDuplicate(name, total)) {
+  if (isDuplicate(name, money.total)) {
     confirmSheet(t('confirm.duplicate'), t('btn.save_anyway'), () => {
-      _doSaveManual(name, total, date, catId, note);
+      _doSaveManual(name, money, date, catId, note);
     }, false);
     return;
   }
-  _doSaveManual(name, total, date, catId, note);
+  _doSaveManual(name, money, date, catId, note);
 }
 
-function _doSaveManual(name, total, date, catId, note) {
+function _doSaveManual(name, money, date, catId, note) {
   const items = readItemRows();
   const receipt = {
-    id: uid(), storeName: name, totalAmount: total,
+    id: uid(), storeName: name, totalAmount: money.total, foreign: money.foreign,
     date, createdAt: new Date().toISOString(),
     category: catId, items, rawText: '',
     imageDataURL: state.pendingPhoto || null,
@@ -1128,6 +1173,9 @@ function fillFromScan(lines) {
   };
   put('mn', found.store);
   put('mt', found.total?.toFixed(2));
+  const cur = document.getElementById('mcur');
+  if (cur && CURRENCIES.some(c => c.code === found.currency)) cur.value = found.currency;
+  if (cur) updateRateRow('mt', cur.value === mainCur());
   put('md', found.date);
   if (found.store) autoCategory(found.store);
   toast(t(found.total != null ? 'toast.prefilled' : found.store || found.date ? 'toast.scan_no_total' : 'toast.scan_none'));
@@ -1217,8 +1265,8 @@ async function analyzeWithAI() {
           contents: [{
             parts: [
               { text: state.settings.lang === 'en'
-                  ? 'Read this receipt. Reply ONLY with valid JSON (no markdown): {"store":"store name","total":9.90,"date":"YYYY-MM-DD","items":[{"name":"product","price":9.90}]}. Use null for unreadable fields. Convert any date format to YYYY-MM-DD.'
-                  : 'Leggi questo scontrino. Rispondi SOLO con JSON valido (nessun markdown): {"store":"nome negozio","total":9.90,"date":"YYYY-MM-DD","items":[{"name":"prodotto","price":9.90}]}. Usa null per campi non leggibili. Converti qualsiasi formato data in YYYY-MM-DD.' },
+                  ? 'Read this receipt. Reply ONLY with valid JSON (no markdown): {"store":"store name","total":9.90,"currency":"EUR","date":"YYYY-MM-DD","items":[{"name":"product","price":9.90}]}. Use null for unreadable fields. Convert any date format to YYYY-MM-DD.'
+                  : 'Leggi questo scontrino. Rispondi SOLO con JSON valido (nessun markdown): {"store":"nome negozio","total":9.90,"currency":"EUR","date":"YYYY-MM-DD","items":[{"name":"prodotto","price":9.90}]}. Usa null per campi non leggibili. Converti qualsiasi formato data in YYYY-MM-DD.' },
               { inline_data: { mime_type: mime, data: base64 } }
             ]
           }],
@@ -1241,6 +1289,8 @@ async function analyzeWithAI() {
     if (mn && data.store)  mn.value = data.store;
     if (mt && data.total != null) mt.value = Number(data.total).toFixed(2);
     if (md && data.date)   md.value = data.date;
+    if (CURRENCIES.some(c => c.code === data.currency)) document.getElementById('mcur').value = data.currency;
+    updateRateRow('mt');
     if (mn && data.store)  autoCategory(data.store);
 
     if (data.items?.length > 0) {
@@ -1451,10 +1501,7 @@ function showEditForm(id) {
     </div>
     <div class="fsec">
       <div class="fhdr">${t('form.total')}</div>
-      <div class="frow" style="border-radius:var(--r)">
-        <span class="flbl">${currSym()}</span>
-        <input class="finp" id="et" type="number" step="0.01" value="${(r.totalAmount||0).toFixed(2)}"/>
-      </div>
+      ${moneyFieldsHTML('et', r)}
     </div>
     <div class="fsec">
       <div class="fhdr">${t('form.date')}</div>
@@ -1495,10 +1542,12 @@ function showEditForm(id) {
 function saveReceiptEdit(id) {
   const r = state.receipts.find(x => x.id === id);
   if (!r) return;
+  const money = readMoney('et');
+  if (!money) return;
   const name = (document.getElementById('en')?.value||'').trim();
   if (name) r.storeName = name;
-  const tot = parseFloat(document.getElementById('et')?.value||'');
-  if (!isNaN(tot) && tot > 0) r.totalAmount = tot;
+  r.totalAmount = money.total;
+  r.foreign = money.foreign;
   const dt = document.getElementById('ed')?.value;
   if (dt) r.date = dt;
   const cat = document.getElementById('ec')?.value;
@@ -2094,7 +2143,7 @@ function renderReceipts(q) {
               : `<div class="ico-box" style="background:${cat.color}22">${cat.icon}</div>`}
             <div class="ri">
               <div class="rn">${esc(r.storeName || t('misc.store'))}${badge}</div>
-              <div class="rs">${r.imageDataURL ? `${cat.icon} ` : ''}${esc(catName(cat))} · ${fmtDate(r.date || r.createdAt)}${r.note ? `<span class="note-pip"> · 📝</span>` : ''}</div>
+              <div class="rs">${r.imageDataURL ? `${cat.icon} ` : ''}${esc(catName(cat))} · ${fmtDate(r.date || r.createdAt)}${r.note ? `<span class="note-pip"> · 📝</span>` : ''}${r.foreign ? ` · ${fmt(r.foreign.amount, r.foreign.code)}` : ''}</div>
             </div>
             <div class="ra" style="color:${cat.color}">${fmt(r.totalAmount || 0)}</div>
           </div>
@@ -2151,7 +2200,7 @@ function buildDetailHTML(id) {
       ${r.items.map(it => `
       <div class="irow">
         <span class="in">${esc(it.name)}</span>
-        <span class="ia">${(it.price ?? it.amount) != null ? fmt(it.price ?? it.amount) : '—'}</span>
+        <span class="ia">${(it.price ?? it.amount) != null ? fmt(it.price ?? it.amount, r.foreign?.code) : '—'}</span>
       </div>`).join('')}
     </div>
   </div>` : '';
@@ -2195,6 +2244,7 @@ function buildDetailHTML(id) {
         </div>
       </div>
       <div class="det-hero-amt">${fmt(r.totalAmount || 0)}</div>
+      ${r.foreign ? `<div class="det-hero-date">${esc(foreignLine(r))}</div>` : ''}
       <div class="det-hero-date">${fmtDate(r.date || r.createdAt)}</div>
       ${r.imageDataURL ? `<div class="det-hero-thumb" onclick="openImage('${id}')">
         <img src="${r.imageDataURL}" style="width:48px;height:48px;object-fit:cover;border-radius:10px;opacity:.85" alt="${esc(t('detail.photo_title'))}"/>
@@ -2492,18 +2542,21 @@ function downloadCSVBlob(content, filename, doneMsg) {
 }
 function exportCSV() {
   if (!state.receipts.length) return;
-  const header = ['ID','Store','Total','Currency','Date','Category','Items','Notes'];
+  const header = ['ID','Store','Total','Currency','Date','Category','Items','Notes','Rate','Converted','Converted currency'];
   const rows = [header.join(',')];
   state.receipts.forEach(r => {
     rows.push([
       r.id,
       csvQ(r.storeName),
-      (r.totalAmount || 0).toFixed(2),
-      state.settings.currency || 'EUR',
+      (r.foreign?.amount ?? r.totalAmount ?? 0).toFixed(2),
+      r.foreign?.code || mainCur(),
       r.date || localDateStr(parseDate(r.createdAt)),
       r.category || 'other',
       csvQ((r.items || []).map(i => { const p = i.price ?? i.amount; return p != null ? `${i.name}:${Number(p).toFixed(2)}` : i.name; }).join('; ')),
       csvQ(r.note || r.notes),
+      r.foreign?.rate ?? 1,
+      (r.totalAmount || 0).toFixed(2),
+      mainCur(),
     ].join(','));
   });
   downloadCSVBlob(rows.join('\n'), `slippy-export-${localDateStr()}.csv`, t('toast.csv_exported'));
@@ -2539,6 +2592,8 @@ function handleCSVImport(input) {
       const catIdx   = header.indexOf('category');
       const itemsIdx = header.indexOf('items');
       const notesIdx = header.indexOf('notes');
+      const curIdx   = header.indexOf('currency');
+      const rateIdx  = header.indexOf('rate');
       if (storeIdx < 0 || totalIdx < 0) { toast(t('toast.csv_format')); return; }
 
       const validCatIds = new Set(CATS.map(c => c.id));
@@ -2568,8 +2623,12 @@ function handleCSVImport(input) {
             })
           : [];
         const note = notesIdx >= 0 ? (cols[notesIdx] || '') : '';
+        const code = curIdx >= 0 ? (cols[curIdx] || '').toUpperCase().trim() : '';
+        const rate = rateIdx >= 0 ? parseFloat((cols[rateIdx] || '').replace(',', '.')) : NaN;
+        const foreign = rate > 0 && code !== mainCur() && CURRENCIES.some(c => c.code === code)
+          ? { code, amount: total, rate, base: mainCur() } : undefined;
         existing.add(id);
-        state.receipts.push({ id, storeName: store, totalAmount: total, date, category, items, note: note || undefined, createdAt: new Date().toISOString() });
+        state.receipts.push({ id, storeName: store, totalAmount: foreign ? Math.round(total * rate * 100) / 100 : total, foreign, date, category, items, note: note || undefined, createdAt: new Date().toISOString() });
         added++;
       });
 

@@ -20,7 +20,8 @@ Slippy è il modo semplice e privato per tenere traccia delle tue spese.
 • Previsione di fine mese e confronto con il mese precedente
 • Cerca e filtra per negozio, categoria, prodotto o nota
 • Esporta in CSV, backup e ripristino completo con le foto
-• Italiano e inglese, valute multiple, tema chiaro e scuro
+• Scontrini in valuta estera: importo originale, cambio e totale convertito
+• Italiano e inglese, tema chiaro e scuro
 • Funziona offline, senza account, senza pubblicità, senza tracciamento
 
 PRIVACY PRIMA DI TUTTO
@@ -43,7 +44,8 @@ Slippy is the simple, private way to track what you spend.
 • End-of-month forecast and comparison with last month
 • Search and filter by store, category, product or note
 • CSV export, full backup and restore including photos
-• Italian and English, multiple currencies, light and dark mode
+• Foreign-currency receipts: original amount, rate and converted total
+• Italian and English, light and dark mode
 • Works offline, no account, no ads, no tracking
 
 PRIVACY FIRST

@@ -1,4 +1,4 @@
-// Turns recognised text lines ({text, x, y, w, h}, origin top-left) into store, date and total.
+// Turns recognised text lines ({text, x, y, w, h}, origin top-left) into store, date, total and currency.
 const ReceiptParser = (() => {
   const AMOUNT = /(?<![\d.,/:-])(\d{1,3}(?:[.,' ]\d{3})+|\d+) ?[.,] ?(\d{2})(?![\d%]|[.,/:-]\d| ?%)/g;
   const TOTAL_RULES = [
@@ -89,9 +89,19 @@ const ReceiptParser = (() => {
       ? name.toLowerCase().replace(/(^|[\s&.-])\p{L}/gu, c => c.toUpperCase()) : name;
   }
 
+  // "$" alone is ambiguous, so it needs an explicit code or an Australian marker
+  function findCurrency(rows) {
+    const all = rows.map(r => r.text).join('\n').toLowerCase();
+    if (/\baud\b|a\$|\babn\b|\beftpos\b/.test(all)) return 'AUD';
+    const code = all.match(/\b(eur|usd|gbp|chf|cad|jpy|dkk|sek|nok)\b/);
+    if (code) return code[1].toUpperCase();
+    if (/€|\beuro\b|p\.? ?iva|partita iva/.test(all)) return 'EUR';
+    return all.includes('£') ? 'GBP' : null;
+  }
+
   function parse(lines, today = new Date()) {
     const rows = toRows(lines || []);
-    return { store: findStore(rows), date: findDate(rows, today), total: findTotal(rows) };
+    return { store: findStore(rows), date: findDate(rows, today), total: findTotal(rows), currency: findCurrency(rows) };
   }
   return { parse };
 })();

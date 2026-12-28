@@ -22,7 +22,7 @@ check('supermercato italiano', `
   di cui IVA | 0,38
   Pagamento contante | 20,00
   Resto | 10,00
-  27-12-2026 18:42`, { store: 'Esselunga', date: '2026-12-27', total: 10 });
+  27-12-2026 18:42`, { store: 'Esselunga', date: '2026-12-27', total: 10, currency: 'EUR' });
 
 check('supermercato australiano', `
   #Woolworths
@@ -35,7 +35,7 @@ check('supermercato australiano', `
   GST INCLUDED IN TOTAL | $0.41
   EFTPOS | $7.60
   CHANGE | $0.00
-  05/11/2026 08:15`, { store: 'Woolworths', date: '2026-11-05', total: 7.6 });
+  05/11/2026 08:15`, { store: 'Woolworths', date: '2026-11-05', total: 7.6, currency: 'AUD' });
 
 check('bar australiano, total inc GST e mese scritto', `
   THE GROUNDS OF ALEXANDRIA PTY LTD
@@ -45,7 +45,7 @@ check('bar australiano, total inc GST e mese scritto', `
   Avo Toast | 1,019.00
   Total (inc GST) | $1,024.50
   GST | $93.14
-  VISA | $1,024.50`, { store: 'The Grounds Of Alexandria', date: '2026-10-14', total: 1024.5 });
+  VISA | $1,024.50`, { store: 'The Grounds Of Alexandria', date: '2026-10-14', total: 1024.5, currency: null });
 
 check('importo sulla riga dopo, data con anno a due cifre', `
   Trattoria da Mario
@@ -54,11 +54,11 @@ check('importo sulla riga dopo, data con anno a due cifre', `
   TOTALE EURO
   1.234,50
   Scade il 31/12/2027
-  12/10/26 21:30`, { store: 'Trattoria da Mario', date: '2026-10-12', total: 1234.5 });
+  12/10/26 21:30`, { store: 'Trattoria da Mario', date: '2026-10-12', total: 1234.5, currency: 'EUR' });
 
 check('senza etichetta il totale resta vuoto', `
   Bar Sport
   Caffe | 1,20
-  Brioche | 1,50`, { store: 'Bar Sport', date: null, total: null });
+  Brioche | 1,50`, { store: 'Bar Sport', date: null, total: null, currency: null });
 
-test('nessun testo', () => assert.deepStrictEqual(parse([], today), { store: null, date: null, total: null }));
+test('nessun testo', () => assert.deepStrictEqual(parse([], today), { store: null, date: null, total: null, currency: null }));

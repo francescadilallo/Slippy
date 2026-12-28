@@ -1,4 +1,4 @@
-const CACHE = 'slippy-v93';
+const CACHE = 'slippy-v94';
 const CORE  = ['./', './index.html', './app.js', './receipt-parser.js', './manifest.json', './icon-192.png', './icon-512.png', './privacy.html'];
 
 self.addEventListener('install', e => {
