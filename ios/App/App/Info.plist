@@ -33,6 +33,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Slippy uses the camera to photograph your receipts. / Slippy usa la fotocamera per fotografare gli scontrini.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Slippy saves a receipt photo to your library only if you ask. / Slippy salva la foto di uno scontrino nella libreria solo se lo chiedi.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Slippy lets you pick receipt photos from your library. / Slippy ti permette di scegliere foto di scontrini dalla libreria.</string>
 	<key>UILaunchStoryboardName</key>

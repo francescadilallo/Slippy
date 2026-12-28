@@ -21,5 +21,9 @@ done
 [ "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.francescadilallo.slippy ] || manca "identificativo"
 [ "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "${1:-1}" ] || manca "numero di build"
 [ "$(plutil -extract UIDeviceFamily json -o - "$app/Info.plist")" = "[1]" ] || manca "non è solo per iPhone"
+# senza una di queste voci il plugin Camera rifiuta anche la libreria foto
+for key in NSCameraUsageDescription NSPhotoLibraryUsageDescription NSPhotoLibraryAddUsageDescription; do
+  plutil -extract "$key" raw "$app/Info.plist" >/dev/null || manca "$key"
+done
 if grep -qa "SLIPPY_JS" "$app/App"; then manca "codice di prova"; fi
 echo "ARCHIVIO PRONTO: $(du -sh "$app" | cut -f1 | tr -d ' ')"

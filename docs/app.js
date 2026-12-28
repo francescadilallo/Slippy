@@ -133,6 +133,7 @@ async function loadPhotos() {
 }
 
 const NATIVE = !!(window.Capacitor?.isNativePlatform?.());
+if (NATIVE) document.querySelector('meta[name=viewport]').content += ',maximum-scale=1,user-scalable=no';
 const nativePlugin = name => (NATIVE ? window.Capacitor?.Plugins?.[name] : null);
 
 // ── ONBOARDING ────────────────────────────────────────────────
@@ -156,7 +157,7 @@ function renderOnboarding() {
       ${last ? '' : `<button class="onb-skip" onclick="finishOnboarding()">${t('onb.skip')}</button>`}
     </div>
     <div class="onb-body">
-      <div class="onb-ico">${ico}</div>
+      ${_onbStep === 0 ? '<img class="onb-ico" src="icon-192.png" alt=""/>' : `<div class="onb-ico">${ico}</div>`}
       <h2>${t(k + '_title')}</h2>
       <p>${t(k + '_text')}</p>
     </div>
@@ -226,6 +227,7 @@ function toggleNotify() {
 }
 
 function persist() {
+  _dataVer++;
   const slim = _idbOk
     ? state.receipts.map(r => { if (!r.imageDataURL) return r; const { imageDataURL, ...rest } = r; return rest; })
     : state.receipts;
@@ -236,9 +238,11 @@ function persist() {
   return true;
 }
 function persistTips() {
+  _dataVer++;
   try { localStorage.setItem('slippy_tips', JSON.stringify(state.aiTips)); } catch(_) {}
 }
 function persistAnalysis() {
+  _dataVer++;
   try { localStorage.setItem('slippy_analysis', JSON.stringify(state.monthlyAnalysis)); } catch(_) {}
 }
 function loadStorage() {
@@ -261,7 +265,7 @@ function loadStorage() {
     state.learned = {}; state.aiTips = {}; state.monthlyAnalysis = {};
   }
 }
-function saveSettings() { try { localStorage.setItem('slippy_settings', JSON.stringify(state.settings)); } catch(_) { toast(t('toast.storage_full')); } }
+function saveSettings() { _dataVer++; try { localStorage.setItem('slippy_settings', JSON.stringify(state.settings)); } catch(_) { toast(t('toast.storage_full')); } }
 function saveLearned()  { try { localStorage.setItem('slippy_learned', JSON.stringify(state.learned)); } catch(_) {} }
 
 // ── HELPERS ───────────────────────────────────────────────────
@@ -329,6 +333,7 @@ function groupByDate(receipts) {
 }
 
 // ── COUNT-UP ANIMATION ────────────────────────────────────────
+let _lastTotal = null;
 function animateCount(el, target) {
   if (!el || target <= 0) return;
   const dur = 680;
@@ -581,6 +586,7 @@ function openSheet(html) {
   const sht  = document.getElementById('sht');
   const sbd  = document.getElementById('sbd');
   body.innerHTML = html;
+  sht.style.transform = sht.style.transition = '';
   // force reflow
   sht.getBoundingClientRect();
   sht.classList.add('on');
@@ -590,10 +596,11 @@ function openSheet(html) {
 function closeSheet() {
   const sht = document.getElementById('sht');
   const sbd = document.getElementById('sbd');
+  sht.style.transform = sht.style.transition = '';
   sht.classList.remove('on');
   sbd.classList.remove('on');
   setTimeout(() => {
-    document.getElementById('sht-body').innerHTML = '';
+    if (!sht.classList.contains('on')) document.getElementById('sht-body').innerHTML = '';
   }, 360);
 }
 
@@ -612,7 +619,41 @@ function closeOverlay(id) {
   el.classList.remove('on');
   setTimeout(() => {
     if (!el.classList.contains('on')) el.innerHTML = '';
-  }, 300);
+  }, 450);
+}
+
+// Drag from the left edge to go back, like any iPhone screen
+function setupEdgeBack(id) {
+  const el = document.getElementById(id);
+  let x0 = null, y0 = 0, t0 = 0, dx = 0, on = false;
+  el.addEventListener('touchstart', e => {
+    const p = e.touches[0];
+    x0 = e.touches.length === 1 && p.clientX < 28 ? p.clientX : null;
+    y0 = p.clientY; t0 = Date.now(); dx = 0; on = false;
+  }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    if (x0 === null) return;
+    const p = e.touches[0];
+    dx = Math.max(0, p.clientX - x0);
+    if (!on) {
+      if (Math.abs(p.clientY - y0) > 12 && Math.abs(p.clientY - y0) > dx) { x0 = null; return; }
+      if (dx < 3) return;
+      on = true;
+      document.activeElement?.blur();
+    }
+    if (e.cancelable) e.preventDefault();
+    el.style.transition = 'none';
+    el.style.transform = `translateX(${dx}px)`;
+  }, { passive: false });
+  const end = e => {
+    if (!on) { x0 = null; return; }
+    x0 = null; on = false;
+    el.style.transition = el.style.transform = '';
+    const fast = dx > 40 && dx / (Date.now() - t0) > .5;
+    if (e.type === 'touchend' && (fast || dx > innerWidth * .35)) closeOverlay(id);
+  };
+  el.addEventListener('touchend', end);
+  el.addEventListener('touchcancel', end);
 }
 
 // ── IMAGE FULLSCREEN ─────────────────────────────────────────
@@ -622,21 +663,27 @@ function openImage(receiptId) {
   const el = document.getElementById('oimg');
   el.innerHTML = `
     <img src="${r.imageDataURL}"
-      style="max-width:100%;max-height:100%;object-fit:contain;touch-action:manipulation"
-      onclick="closeImage()"/>
+      onclick="zoomImage(event)"/>
     <button onclick="closeImage()"
-      style="position:absolute;top:calc(env(safe-area-inset-top,44px) + 12px);right:16px;
+      style="position:fixed;top:calc(env(safe-area-inset-top,44px) + 12px);right:16px;
              background:rgba(255,255,255,.15);backdrop-filter:blur(8px);border:none;
-             color:#fff;width:36px;height:36px;border-radius:50%;font-size:16px;
+             color:#fff;width:44px;height:44px;border-radius:50%;font-size:16px;
              cursor:pointer;display:flex;align-items:center;justify-content:center;
              font-family:inherit">✕</button>`;
   el.getBoundingClientRect();
   el.classList.add('on');
 }
+function zoomImage(e) {
+  const el = document.getElementById('oimg'), b = e.target.getBoundingClientRect();
+  const fx = (e.clientX - b.left) / b.width, fy = (e.clientY - b.top) / b.height;
+  if (!el.classList.toggle('zoom')) return;
+  const n = e.target.getBoundingClientRect();
+  el.scrollTo(n.left + el.scrollLeft + n.width * fx - el.clientWidth / 2, n.top + el.scrollTop + n.height * fy - el.clientHeight / 2);
+}
 function closeImage() {
   const el = document.getElementById('oimg');
   el.classList.remove('on');
-  setTimeout(() => { el.innerHTML = ''; }, 250);
+  setTimeout(() => { el.innerHTML = ''; el.classList.remove('zoom'); }, 250);
 }
 
 // ── CATEGORIZE ────────────────────────────────────────────────
@@ -918,12 +965,12 @@ function categorize(storeName) {
 
 
 // ── PHOTO → RESIZED DATA URL (max 1200px, JPEG 0.82) ──────────
-function resizeDataURL(src) {
+function resizeDataURL(src, side = 1200, cover = false) {
   return new Promise((res, rej) => {
     const img = new Image();
     img.onerror = rej;
     img.onload = () => {
-      const scale = Math.min(1, 1200 / Math.max(img.width, img.height));
+      const scale = Math.min(1, side / (cover ? Math.min(img.width, img.height) : Math.max(img.width, img.height)));
       const w = Math.round(img.width * scale), h = Math.round(img.height * scale);
       const c = document.createElement('canvas');
       c.width = w; c.height = h;
@@ -1122,7 +1169,7 @@ function openManualEntry() {
 
 function setQuickAmt(id, val) {
   const el = document.getElementById(id);
-  if (el) { el.value = val.toFixed(2); updateRateRow(id, true); el.focus(); }
+  if (el) { el.value = val.toFixed(2); updateRateRow(id, true); }
 }
 
 function saveManualEntry() {
@@ -1164,13 +1211,22 @@ function _doSaveManual(name, money, date, catId, note) {
 }
 
 // ── NAVIGATION ────────────────────────────────────────────────
+// A tab is rebuilt only if its data changed since it was last drawn
+let _dataVer = 0;
+const _drawn = {};
+function drawKey(tab) {
+  return [_dataVer, localDateStr(), tab === 'r' ? [state.filterCat, state.filterPeriod, state.filterDay, state.sortOrder, state.searchQ].join('|') : ''].join('#');
+}
 function gotoTab(tab) {
   haptic('light');
+  const view = document.getElementById('v' + tab);
+  if (state.tab === tab) view.scrollTo({ top: 0, behavior: 'smooth' });
   state.tab = tab;
   const ids = ['d', 'r', 's'];
   ids.forEach(id => document.getElementById('v' + id).classList.toggle('on', id === tab));
   document.querySelectorAll('.tab').forEach((el, i) => el.classList.toggle('on', ids[i] === tab));
   document.body.classList.toggle('tab-s', tab === 's');
+  if (_drawn[tab] === drawKey(tab)) return;
   if (tab === 'd') renderDashboard();
   if (tab === 'r') renderReceipts();
   if (tab === 's') renderSettings();
@@ -1339,10 +1395,12 @@ function openDetail(id) {
 // ── SWIPE-TO-DELETE ───────────────────────────────────────────
 function setupSwipe() {
   document.querySelectorAll('.rx-wrap .lrow').forEach(lrow => {
-    let startX = 0, currentX = 0, dragging = false;
+    let startX = 0, startY = 0, currentX = 0, dragging = false, axis = '';
 
     lrow.addEventListener('touchstart', e => {
       startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      axis = '';
       currentX = lrow.dataset.revealed === '1' ? -80 : 0;
       dragging = true;
       lrow.style.transition = 'none';
@@ -1350,7 +1408,9 @@ function setupSwipe() {
 
     lrow.addEventListener('touchmove', e => {
       if (!dragging) return;
-      const dx = e.touches[0].clientX - startX;
+      const dx = e.touches[0].clientX - startX, dy = e.touches[0].clientY - startY;
+      if (!axis && Math.hypot(dx, dy) > 8) axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      if (axis !== 'x') return;
       if (lrow.dataset.revealed === '1') {
         currentX = Math.min(0, -80 + dx);
       } else {
@@ -1892,6 +1952,7 @@ function renderYearlySection() {
 // ── RENDER: DASHBOARD ─────────────────────────────────────────
 function renderDashboard() {
   const el = document.getElementById('vd');
+  _drawn.d = drawKey('d');
   document.body.classList.toggle('no-receipts', !state.receipts.length);
   const mo = state.dashMonth;
   const prevMo = new Date(mo.getFullYear(), mo.getMonth() - 1, 1);
@@ -1940,7 +2001,7 @@ function renderDashboard() {
   const emptyState = state.receipts.length === 0 ? `
   <div class="welcome-wrap">
     <div class="welcome-hero">
-      <div class="welcome-ico-wrap"><span class="welcome-ico">S</span></div>
+      <img class="welcome-ico" src="icon-192.png" alt=""/>
       <h2 class="welcome-title">${t('welcome.title')}</h2>
       <p class="welcome-sub">${t('welcome.sub')}</p>
     </div>
@@ -2005,8 +2066,8 @@ function renderDashboard() {
   el.innerHTML = `
   <div class="nav brand-nav">
     <div class="brand-row">
-      <div class="brand-ico-wrap"><span class="brand-ico">S</span></div>
-      <span class="brand-name">slippy</span>
+      <img class="brand-ico" src="icon-192.png" alt=""/>
+      <span class="brand-name">Slippy</span>
     </div>
     ${streak >= 3 ? `<span class="streak-badge">🔥 ${streak}${t('misc.streak_days')}</span>` : ''}
   </div>
@@ -2046,7 +2107,8 @@ function renderDashboard() {
   <div class="pad-xl"></div>`;
 
   // Count-up animation on the main spend amount
-  animateCount(el.querySelector('.s-amt'), total);
+  if (_lastTotal !== total) animateCount(el.querySelector('.s-amt'), total);
+  _lastTotal = total;
 
   // Budget ring fill animation
   const fill = el.querySelector('.budget-fill');
@@ -2068,10 +2130,37 @@ function shiftMonth(dir) {
   renderDashboard();
 }
 
+// ── LIST THUMBNAILS ───────────────────────────────────────────
+// Decoding full-size photos for 44px previews made the list slow to open
+const _thumbs = new Map();
+function thumbFor(r) {
+  const hit = _thumbs.get(r.id);
+  return hit && hit.size === r.imageDataURL.length ? hit.url : null;
+}
+let _thumbsBusy = false;
+async function fillThumbs() {
+  if (_thumbsBusy) return;
+  _thumbsBusy = true;
+  try {
+    let el;
+    while ((el = document.querySelector('#vr img[data-thumb]'))) {
+      const id = el.dataset.thumb, r = state.receipts.find(x => x.id === id);
+      let url = r?.imageDataURL && thumbFor(r);
+      if (r?.imageDataURL && !url) {
+        url = await resizeDataURL(r.imageDataURL, 132, true).catch(() => null);
+        if (url) _thumbs.set(id, { url, size: r.imageDataURL.length });
+      }
+      document.querySelectorAll(`#vr img[data-thumb="${id}"]`).forEach(x => { x.removeAttribute('data-thumb'); if (url) x.src = url; });
+      if (!url) el.removeAttribute('data-thumb');
+    }
+  } finally { _thumbsBusy = false; }
+}
+
 // ── RENDER: RECEIPTS LIST ─────────────────────────────────────
 function renderReceipts(q) {
   if (q !== undefined) state.searchQ = q;
   const el    = document.getElementById('vr');
+  _drawn.r = drawKey('r');
   const query = (state.searchQ || '').toLowerCase().trim();
 
   let list = [...state.receipts].sort((a, b) => {
@@ -2159,7 +2248,7 @@ function renderReceipts(q) {
           <div class="rx-del-btn" onclick="quickDelete('${r.id}')"><span>${t('btn.delete')}</span></div>
           <div class="lrow" data-id="${r.id}" onclick="handleRowTap('${r.id}')">
             ${r.imageDataURL
-              ? `<img src="${r.imageDataURL}" class="rx-thumb" alt="${esc(r.storeName || t('misc.store'))}"/>`
+              ? `<img ${thumbFor(r) ? `src="${thumbFor(r)}"` : `data-thumb="${r.id}"`} class="rx-thumb" alt=""/>`
               : `<div class="ico-box" style="background:${cat.color}22">${cat.icon}</div>`}
             <div class="ri">
               <div class="rn">${esc(r.storeName || t('misc.store'))}${badge}</div>
@@ -2180,24 +2269,36 @@ function renderReceipts(q) {
   });
   const thisMonthTotal = thisMonthRx.reduce((s, r) => s + (r.totalAmount || 0), 0);
   const totalLine = state.receipts.length > 0
-    ? `<span class="rx-month-total">${t('misc.this_month', {amount: fmt(thisMonthTotal)})}</span>`
+    ? t('misc.this_month', {amount: fmt(thisMonthTotal)})
     : '';
 
-  el.innerHTML = `
+  // The search field is built once: replacing it would close the keyboard at every letter
+  if (!document.getElementById('rx-body')) el.innerHTML = `
   <div class="nav" style="display:flex;justify-content:space-between;align-items:baseline">
-    <h1>${t('tab.receipts')}</h1>
-    ${totalLine}
+    <h1></h1>
+    <span class="rx-month-total"></span>
   </div>
   <div class="search-wrap">
     <svg class="search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-    <input class="search-inp" placeholder="${t('rx.search_ph')}"
-      value="${esc(state.searchQ)}" oninput="renderReceipts(this.value)"/>
-    ${state.searchQ ? `<button class="search-clear" onclick="renderReceipts('')" aria-label="${t('aria.clear_search')}">✕</button>` : ''}
+    <input class="search-inp" enterkeyhint="search" autocorrect="off" oninput="renderReceipts(this.value)" onkeydown="if(event.key==='Enter')this.blur()"/>
+    <button class="search-clear" onclick="renderReceipts('')">✕</button>
   </div>
+  <div id="rx-body"></div>
+  <div class="pad-xl"></div>`;
+  const inp = el.querySelector('.search-inp'), clear = el.querySelector('.search-clear');
+  el.querySelector('h1').textContent = t('tab.receipts');
+  el.querySelector('.rx-month-total').textContent = totalLine;
+  inp.placeholder = t('rx.search_ph');
+  if (inp.value !== (state.searchQ || '')) inp.value = state.searchQ || '';
+  clear.style.display = state.searchQ ? '' : 'none';
+  clear.setAttribute('aria-label', t('aria.clear_search'));
+  const chipsX = ['.filter-wrap', '.period-row'].map(c => el.querySelector(c)?.scrollLeft || 0);
+  document.getElementById('rx-body').innerHTML = `
   ${usedCats.length > 0 ? filterBar + periodBar : ''}
   ${countLine}
-  ${bodyHTML}
-  <div class="pad-xl"></div>`;
+  ${bodyHTML}`;
+  ['.filter-wrap', '.period-row'].forEach((c, i) => { const row = el.querySelector(c); if (row) row.scrollLeft = chipsX[i]; });
+  fillThumbs();
 
   setupSwipe();
 }
@@ -2327,6 +2428,7 @@ function confirmDelete(id) {
 // ── RENDER: SETTINGS ─────────────────────────────────────────
 function renderSettings() {
   const el    = document.getElementById('vs');
+  _drawn.s = drawKey('s');
   const count = state.receipts.length;
   const key   = state.settings.apiKey || '';
   const budget = state.settings.budget || 0;
@@ -2451,8 +2553,8 @@ function renderSettings() {
     </div>
   </div>
   <div class="settings-brand">
-    <div class="settings-brand-ico">S</div>
-    <div class="settings-brand-name">slippy</div>
+    <img class="settings-brand-ico" src="icon-192.png" alt=""/>
+    <div class="settings-brand-name">Slippy</div>
     <div class="settings-brand-tag">${t('set.tagline')}</div>
   </div>
   <div class="pad-xl"></div>`;
@@ -2718,10 +2820,10 @@ async function fetchTip(receiptId) {
 
   try {
     const cat    = catById(r.category);
+    const isEn = state.settings.lang === 'en';
     const itemsLine = r.items?.length > 0
       ? ` ${isEn ? 'Products' : 'Prodotti'}: ${r.items.slice(0,5).map(i=>i.name).join(', ')}.`
       : '';
-    const isEn = state.settings.lang === 'en';
     const prompt = isEn
       ? `You are a financial advisor. I spent ${fmt(r.totalAmount || 0)} at "${r.storeName || 'a store'}" (category: ${catName(cat)}).${itemsLine} Give me 1 short practical tip in max 2 sentences. Be friendly.`
       : `Sei un consulente finanziario. Ho speso ${fmt(r.totalAmount || 0)} da "${r.storeName || 'un negozio'}" (categoria: ${catName(cat)}).${itemsLine} Dammi 1 consiglio pratico e specifico in italiano in massimo 2 frasi. Sii amichevole.`;
@@ -2783,7 +2885,7 @@ function init() {
   const sht = document.getElementById('sht');
   let _shY = 0, _shDragging = false;
   sht.addEventListener('touchstart', e => {
-    if (!sht.classList.contains('on')) return;
+    if (!sht.classList.contains('on') || sht.scrollTop > 0) return;
     _shY = e.touches[0].clientY;
     _shDragging = true;
     sht.style.transition = 'none';
@@ -2798,8 +2900,11 @@ function init() {
     _shDragging = false;
     sht.style.transition = 'transform .36s cubic-bezier(.4,0,.2,1)';
     const dy = e.changedTouches[0].clientY - _shY;
-    if (dy > 72) { closeSheet(); } else { sht.style.transform = 'translateY(0)'; }
+    if (dy > 72) { closeSheet(); } else { sht.style.transform = ''; }
   });
+
+  ['oscanner', 'odetail'].forEach(setupEdgeBack);
+  setTimeout(() => document.body.classList.remove('boot'), 1200);
 
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
