@@ -16,7 +16,7 @@ One time only:
 1. GitHub repo > Settings > Secrets and variables > Actions: add `APPLE_KEY` (full content of the `.p8` file), `APPLE_KEY_ID`, `APPLE_ISSUER_ID`, `APPLE_TEAM_ID`. Same values as Aperto. Never put them in code or chat.
 2. Register the identifier `com.francescadilallo.slippy` at developer.apple.com > Identifiers.
 3. App Store Connect: create the app with that identifier; texts in `store/LISTING.md`, images in `store/screenshots/`.
-4. Replace `SUPPORT_EMAIL` in `docs/privacy.html` and check that the page is online.
+4. Check that the privacy page is online. Support goes through GitHub issues, as in Aperto.
 
 For every version: Actions > TestFlight > Run workflow. The build number increases by itself; the version is `MARKETING_VERSION` in the Xcode project.
 `App iPhone` runs on every push to `main`: it compiles the store version and opens the app in the simulator.
