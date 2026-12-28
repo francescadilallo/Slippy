@@ -2,7 +2,7 @@
 
 **Name:** Slippy (try "Slippy: Scontrini e Spese" / "Slippy: Receipt Tracker" if the name is taken)
 **Category:** Finance (secondary: Productivity)  **Price:** Free  **Age rating:** 4+
-**Support / Marketing / Privacy URL:** https://francescadilallo-cpu.github.io/Slippy/privacy.html (assumes GitHub Pages is served from `docs/`; confirm it opens, or use your own domain)
+**Support / Marketing / Privacy URL:** https://francescadilallo.github.io/Slippy/privacy.html (assumes GitHub Pages is served from `docs/`; confirm it opens, or use your own domain)
 **Copyright:** 2026 <your name>
 
 ## Italiano

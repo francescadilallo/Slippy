@@ -1,5 +1,5 @@
 {
-  "appId": "it.slippy.app",
+  "appId": "com.francescadilallo.slippy",
   "appName": "Slippy",
   "webDir": "docs",
   "ios": { "contentInset": "never", "backgroundColor": "#F2F2F7" }

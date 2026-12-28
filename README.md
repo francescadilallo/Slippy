@@ -7,4 +7,4 @@ Receipt tracker for iPhone. Offline-first, private (data stays on the device), I
 - `legacy-swift/` — the original SwiftUI prototype, no longer maintained
 - `STORE_LAUNCH.md` — App Store release steps
 
-Build for iOS (on a Mac): `npm install && npx cap sync ios && npx cap open ios`
+Build for iOS: GitHub Actions (`App iPhone`, `TestFlight`). See `STORE_LAUNCH.md`.

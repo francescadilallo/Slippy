@@ -11,14 +11,17 @@
 Capacitor 7 wraps `docs/` (the web app). Native camera, haptics and budget-alert notifications (80% and 100% of the monthly budget) are used automatically inside the app (falls back to the browser in the PWA).
 The original SwiftUI prototype now lives in `legacy-swift/` (no longer maintained).
 
-## Steps on a Mac (cannot be done from this Linux environment)
-1. `npm install && npx cap sync ios && npx cap open ios`
-2. Xcode: select the App target, set your Team (Apple Developer account, $99/yr) and a unique Bundle Identifier (default `it.slippy.app`).
-3. Run on a real iPhone: camera, photo library, haptics, offline, backup/restore, dark mode.
-4. Product > Archive > Distribute App > App Store Connect.
-5. In App Store Connect: privacy policy URL (GitHub Pages `.../privacy.html`), support URL, screenshots (6.7" and 6.1"), description IT/EN, category Finance, price Free, privacy labels ("Data not collected"; AI is optional and uses the user's own key).
-6. Fill in `SUPPORT_EMAIL` in `docs/privacy.html` first. Verify `MODELS` ids with real keys.
-7. Review risk (guideline 4.2): in review notes mention native camera, haptics, offline-first local storage, backup/restore. Budget notifications are included; a home-screen widget would further reduce risk.
+## Publishing (no Mac needed, same method as Aperto)
+One time only:
+1. GitHub repo > Settings > Secrets and variables > Actions: add `APPLE_KEY` (full content of the `.p8` file), `APPLE_KEY_ID`, `APPLE_ISSUER_ID`, `APPLE_TEAM_ID`. Same values as Aperto. Never put them in code or chat.
+2. Register the identifier `com.francescadilallo.slippy` at developer.apple.com > Identifiers.
+3. App Store Connect: create the app with that identifier; texts in `store/LISTING.md`, images in `store/screenshots/`.
+4. Replace `SUPPORT_EMAIL` in `docs/privacy.html` and check that the page is online.
+
+For every version: Actions > TestFlight > Run workflow. The build number increases by itself; the version is `MARKETING_VERSION` in the Xcode project.
+`App iPhone` runs on every push to `main`: it compiles the store version and opens the app in the simulator.
+
+Before submitting, test on a real iPhone via TestFlight: camera, photo library, CSV export, backup/restore, budget alert, AI with real keys.
 
 ## Free launch (chosen path)
 - No backend, payments or StoreKit needed. AI stays optional: users add their own Claude/Gemini key; everything else works offline with no account.

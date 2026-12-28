@@ -1,0 +1,47 @@
+name: App iPhone
+
+# Controlla che l'app si compili per lo store e che si apra nel simulatore
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['ios/**', 'docs/**', package.json, package-lock.json, capacitor.config.json, .github/workflows/ios.yml]
+
+concurrency:
+  group: ios
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  store:
+    name: Versione per lo store
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compila e controlla
+        run: |
+          set -o pipefail
+          ios/archivia.sh 2>&1 | tee /tmp/uscita.log || { grep -E "error|NON VALIDO" /tmp/uscita.log | head -8 | sed 's/^/::error::/'; exit 1; }
+          echo "::notice::$(tail -1 /tmp/uscita.log)"
+      - name: Prova nel simulatore
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          xcodebuild build -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build/sim CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|BUILD"
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r,ds in sorted(json.load(sys.stdin)['devices'].items()) if 'iOS' in r for d in ds if 'iPhone' in d['name']][-1])")
+          xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b >/dev/null
+          xcrun simctl install "$udid" ios/build/sim/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch "$udid" com.francescadilallo.slippy
+          sleep 20
+          xcrun simctl io "$udid" screenshot avvio.png
+          xcrun simctl spawn "$udid" launchctl list | grep com.francescadilallo.slippy || { echo "::error::L'app si è chiusa all'avvio"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: avvio
+          path: avvio.png
+          if-no-files-found: ignore

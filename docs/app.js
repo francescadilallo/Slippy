@@ -389,11 +389,16 @@ async function shareReceipt(id) {
     r.note ? `📝 ${r.note}` : '',
   ].filter(Boolean).join('\n');
 
-  if (navigator.share) {
-    try { await navigator.share({ title: 'Slippy', text }); haptic('light'); }
-    catch(e) { if (e.name !== 'AbortError') toast(t('toast.cant_share')); }
+  haptic('light');
+  await shareText('Slippy', text, t('toast.copied'));
+}
+async function shareText(title, text, copiedMsg) {
+  const native = nativePlugin('Share');
+  if (native || navigator.share) {
+    try { await (native ? native.share({ title, text }) : navigator.share({ title, text })); }
+    catch(e) { if (e.name !== 'AbortError' && !/cancel/i.test(e.message || '')) toast(t('toast.cant_share')); }
   } else {
-    try { await navigator.clipboard.writeText(text); toast(t('toast.copied')); }
+    try { await navigator.clipboard.writeText(text); toast(copiedMsg); }
     catch(e) { toast(t('toast.no_share')); }
   }
 }
@@ -425,13 +430,7 @@ async function shareMonthSummary(moKey) {
   ].join('\n');
 
   haptic('light');
-  if (navigator.share) {
-    try { await navigator.share({ title: t('share.title', {month: monthLabel(mo)}), text }); }
-    catch(e) { if (e.name !== 'AbortError') toast(t('toast.cant_share')); }
-  } else {
-    try { await navigator.clipboard.writeText(text); toast(t('toast.summary_copied')); }
-    catch(e) { toast(t('toast.no_share')); }
-  }
+  await shareText(t('share.title', {month: monthLabel(mo)}), text, t('toast.summary_copied'));
 }
 
 // ── FORECAST ─────────────────────────────────────────────────
@@ -653,7 +652,7 @@ const LANG = {
     'btn.regenerate':'↺ Rigenera','btn.retry':'Riprova','btn.get_advice':'Ottieni consiglio',
     'btn.show':'Mostra','btn.hide':'Nascondi','btn.remove_key':'Rimuovi Chiave',
     'btn.save_budget':'Salva Budget','btn.prev_month':'Mese precedente','btn.next_month':'Mese successivo',
-    'misc.streak_days':'gg',
+    'misc.streak_days':'gg','toast.export_error':'Esportazione non riuscita',
     'onb.skip':'Salta','onb.next':'Avanti','onb.start':'Inizia',
     'onb.1_title':'Ogni scontrino al suo posto','onb.1_text':'Aggiungi uno scontrino in pochi secondi, con foto, prodotti e note. La categoria si sceglie da sola.',
     'onb.2_title':'Capisci dove vanno i tuoi soldi','onb.2_text':'Dashboard mensile, calendario delle spese, previsione di fine mese e avvisi quando ti avvicini al budget.',
@@ -767,7 +766,7 @@ const LANG = {
     'btn.regenerate':'↺ Regenerate','btn.retry':'Retry','btn.get_advice':'Get advice',
     'btn.show':'Show','btn.hide':'Hide','btn.remove_key':'Remove Key',
     'btn.save_budget':'Save Budget','btn.prev_month':'Previous month','btn.next_month':'Next month',
-    'misc.streak_days':'d',
+    'misc.streak_days':'d','toast.export_error':'Export failed',
     'onb.skip':'Skip','onb.next':'Next','onb.start':'Get started',
     'onb.1_title':'Every receipt in its place','onb.1_text':'Add a receipt in seconds, with photo, items and notes. The category picks itself.',
     'onb.2_title':'See where your money goes','onb.2_text':'Monthly dashboard, spending calendar, end-of-month forecast and alerts when you near your budget.',
@@ -2329,7 +2328,7 @@ function renderSettings() {
   </div>
   <div class="ssel">
     <div class="sshdr">${t('set.info')}</div>
-    <a class="srow si-row" href="privacy.html" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">
+    <a class="srow si-row" href="privacy.html" ${NATIVE ? '' : 'target="_blank" rel="noopener"'} style="text-decoration:none;color:inherit">
       <div class="si-ico" style="background:#007AFF22">🔒</div>
       <span class="slbl">${t('set.privacy')}</span>
       <span class="sval">›</span>
@@ -2403,17 +2402,31 @@ function saveGeminiKey() {
   toast(v ? t('toast.gemini_saved') : t('toast.gemini_removed'));
   renderSettings();
 }
+// WKWebView ignores <a download>, so the native app writes the file and opens the share sheet
+async function saveFile(content, filename, type, doneMsg) {
+  const fs = nativePlugin('Filesystem'), share = nativePlugin('Share');
+  if (fs && share) {
+    try {
+      const { uri } = await fs.writeFile({ path: filename, data: content, directory: 'CACHE', encoding: 'utf8' });
+      await share.share({ files: [uri] });
+      toast(doneMsg);
+    } catch (e) {
+      if (!/cancel/i.test(e?.message || '')) toast(t('toast.export_error'));
+    }
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a); URL.revokeObjectURL(url);
+  toast(doneMsg);
+}
 function exportBackup() {
   const { apiKey, geminiKey, ...safeSettings } = state.settings;
   const data = { app: 'slippy', version: 1, exportedAt: new Date().toISOString(),
     receipts: state.receipts, settings: safeSettings, learned: state.learned };
-  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = `slippy-backup-${localDateStr()}.json`;
-  document.body.appendChild(a); a.click();
-  document.body.removeChild(a); URL.revokeObjectURL(url);
-  toast(t('toast.backup_ok'));
+  saveFile(JSON.stringify(data), `slippy-backup-${localDateStr()}.json`, 'application/json', t('toast.backup_ok'));
 }
 function importBackup(input) {
   const file = input.files?.[0];
@@ -2438,14 +2451,8 @@ function importBackup(input) {
   reader.readAsText(file);
 }
 function csvQ(s) { return `"${String(s || '').replace(/"/g, '""')}"`; }
-function downloadCSVBlob(content, filename) {
-  const bom = '﻿';
-  const blob = new Blob([bom + content], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = filename;
-  document.body.appendChild(a); a.click();
-  document.body.removeChild(a); URL.revokeObjectURL(url);
+function downloadCSVBlob(content, filename, doneMsg) {
+  return saveFile('\uFEFF' + content, filename, 'text/csv;charset=utf-8;', doneMsg);
 }
 function exportCSV() {
   if (!state.receipts.length) return;
@@ -2463,15 +2470,13 @@ function exportCSV() {
       csvQ(r.note || r.notes),
     ].join(','));
   });
-  downloadCSVBlob(rows.join('\n'), `slippy-export-${localDateStr()}.csv`);
-  toast(t('toast.csv_exported'));
+  downloadCSVBlob(rows.join('\n'), `slippy-export-${localDateStr()}.csv`, t('toast.csv_exported'));
 }
 function downloadTemplate() {
   const header = ['ID','Store','Total','Currency','Date','Category','Items','Notes'];
   const example = ['', csvQ('Esselunga'), '47.30', 'EUR', localDateStr(), 'groceries', csvQ('Pasta:2.50; Latte:1.20'), csvQ('')];
   const content = [header.join(','), example.join(',')].join('\n');
-  downloadCSVBlob(content, 'slippy-template.csv');
-  toast(t('toast.template_downloaded'));
+  downloadCSVBlob(content, 'slippy-template.csv', t('toast.template_downloaded'));
 }
 
 function importCSV() {

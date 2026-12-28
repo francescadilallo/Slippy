@@ -3,3 +3,4 @@ ios/App/Pods/
 ios/App/build/
 DerivedData/
 .DS_Store
+ios/build/
