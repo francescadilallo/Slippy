@@ -76,7 +76,8 @@ for (const [l, x] of Object.entries(LANGS))
   await step('age rating', () => {
     const levels = ['alcoholTobaccoOrDrugUseOrReferences', 'contests', 'gamblingSimulated', 'gunsOrOtherWeapons', 'medicalOrTreatmentInformation', 'profanityOrCrudeHumor',
       'sexualContentGraphicAndNudity', 'sexualContentOrNudity', 'horrorOrFearThemes', 'matureOrSuggestiveThemes', 'violenceCartoonOrFantasy', 'violenceRealistic', 'violenceRealisticProlongedGraphicOrSadistic'];
-    const flags = ['advertising', 'ageAssurance', 'gambling', 'healthOrWellnessTopics', 'lootBox', 'messagingAndChat', 'parentalControls', 'unrestrictedWebAccess', 'userGeneratedContent'];
+    const flags = ['advertising', 'ageAssurance', 'gambling', 'healthOrWellnessTopics', 'lootBox', 'messagingAndChat', 'parentalControls', 'unrestrictedWebAccess', 'userGeneratedContent',
+      'datingAndRelationships', 'sharedLocation', 'socialMedia', 'socialMediaAgeRestricted'];
     const attributes = {};
     for (const k of Object.keys(age.attributes)) if (levels.includes(k)) attributes[k] = 'NONE'; else if (flags.includes(k)) attributes[k] = false;
     return api('PATCH', `/v1/ageRatingDeclarations/${age.id}`, { type: 'ageRatingDeclarations', id: age.id, attributes }).then(() => Object.keys(attributes).length + ' answers');
@@ -86,7 +87,11 @@ for (const [l, x] of Object.entries(LANGS))
     await step(`${locale} subtitle and privacy`, async () => {
       const old = infoLocs.find(l => l.attributes.locale === locale), attributes = { subtitle: x.subtitle, privacyPolicyUrl: PRIVACY };
       if (old) await api('PATCH', `/v1/appInfoLocalizations/${old.id}`, { type: 'appInfoLocalizations', id: old.id, attributes });
-      else await api('POST', '/v1/appInfoLocalizations', { type: 'appInfoLocalizations', attributes: { locale, name, ...attributes }, relationships: { appInfo: { data: { type: 'appInfos', id: info.id } } } });
+      else {
+        const create = n => api('POST', '/v1/appInfoLocalizations', { type: 'appInfoLocalizations', attributes: { locale, name: n, ...attributes }, relationships: { appInfo: { data: { type: 'appInfos', id: info.id } } } }).then(() => `name "${n}"`);
+        // names are unique in the store: if the translated one is taken keep the main one
+        return lang === 'it' ? create('Slippy: Scontrini e Spese').catch(e => { console.log('italian name refused: ' + e.message); return create(name); }) : create(name);
+      }
     });
     let loc;
     await step(`${locale} texts`, async () => {
