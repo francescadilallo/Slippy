@@ -133,6 +133,7 @@ async function loadPhotos() {
 }
 
 const NATIVE = !!(window.Capacitor?.isNativePlatform?.());
+const AI = !NATIVE; // the iPhone app reads receipts on the device and has no AI services; the web version keeps them, with the user's key
 if (NATIVE) document.querySelector('meta[name=viewport]').content += ',maximum-scale=1,user-scalable=no';
 const nativePlugin = name => (NATIVE ? window.Capacitor?.Plugins?.[name] : null);
 
@@ -287,6 +288,7 @@ function loadStorage() {
       lang: loc.toLowerCase().startsWith('it') ? 'it' : 'en',
       currency: { GB:'GBP', US:'USD', CA:'CAD', AU:'AUD', CH:'CHF', JP:'JPY', DK:'DKK', SE:'SEK', NO:'NOK' }[region] || 'EUR' };
     state.settings = Object.assign(defaults, saved);
+    if (!AI && (saved.apiKey || saved.geminiKey || saved.aiConsent)) dropAI();
     if (state.receipts.length > 0 && state.settings.onboarded === undefined) state.settings.onboarded = true;
     state.learned         = JSON.parse(localStorage.getItem('slippy_learned')   || '{}');
     state.aiTips          = JSON.parse(localStorage.getItem('slippy_tips')      || '{}');
@@ -295,6 +297,14 @@ function loadStorage() {
     state.receipts = []; state.settings = { apiKey: '', budget: 0, currency: 'EUR', lang: 'it' };
     state.learned = {}; state.aiTips = {}; state.monthlyAnalysis = {};
   }
+}
+// Earlier iPhone builds could store AI keys and answers: remove them from the phone
+function dropAI() {
+  Object.assign(state.settings, { apiKey: '', geminiKey: '' });
+  delete state.settings.aiConsent;
+  localStorage.setItem('slippy_settings', JSON.stringify(state.settings));
+  localStorage.removeItem('slippy_tips');
+  localStorage.removeItem('slippy_analysis');
 }
 function saveSettings() { _dataVer++; saveSafetyCopy(); try { localStorage.setItem('slippy_settings', JSON.stringify(state.settings)); } catch(_) { toast(t('toast.storage_full')); } }
 function saveLearned()  { try { localStorage.setItem('slippy_learned', JSON.stringify(state.learned)); } catch(_) {} }
@@ -765,7 +775,7 @@ const LANG = {
     'onb.skip':'Salta','onb.next':'Avanti','onb.start':'Inizia',
     'onb.1_title':'Ogni scontrino al suo posto','onb.1_text':'Aggiungi uno scontrino in pochi secondi, con foto, prodotti e note. La categoria si sceglie da sola.',
     'onb.2_title':'Capisci dove vanno i tuoi soldi','onb.2_text':'Dashboard mensile, calendario delle spese, previsione di fine mese e avvisi quando ti avvicini al budget.',
-    'onb.3_title':'Privato per design','onb.3_text':'I tuoi dati restano sul tuo iPhone. Nessun account, nessuna pubblicità. L\'AI è facoltativa e usa la tua chiave.',
+    'onb.3_title':'Privato per design','onb.3_text':'I tuoi dati restano sul tuo iPhone. Nessun account, nessuna pubblicità.',
     'rx.period_all':'Sempre','rx.period_month':'Questo mese','rx.period_last':'Mese scorso','rx.period_3m':'3 mesi','rx.period_year':'Quest\'anno',
     'set.notify':'Avvisi budget','set.notify_note':'Ricevi un avviso all\'80% e al 100% del budget mensile.',
     'notify.80_title':'Attenzione al budget','notify.80_body':'Hai speso il {pct}% del budget di {month}: {amount} su {budget}.',
@@ -774,7 +784,7 @@ const LANG = {
     'set.backup':'Backup completo (JSON)','set.restore_backup':'Ripristina backup',
     'toast.backup_ok':'Backup scaricato','toast.backup_invalid':'File di backup non valido',
     'toast.backup_restored':'{n} scontrini ripristinati','toast.backup_none':'Nessun nuovo scontrino nel backup',
-    'set.privacy':'Informativa sulla privacy','set.backup_note':'Il backup include le foto ma non le chiavi API.',
+    'set.privacy':'Informativa sulla privacy','set.backup_note':'Il backup include le foto' + (AI ? ' ma non le chiavi API.' : '.'),
     'toast.saved':'Scontrino salvato!','toast.deleted':'Scontrino eliminato',
     'toast.updated':'Scontrino aggiornato',
     'toast.duplicated':'Scontrino duplicato — aggiorna data e importo se necessario',
@@ -840,7 +850,7 @@ const LANG = {
     'welcome.title':'Benvenuto su Slippy','welcome.sub':'Il modo più intelligente di tracciare le spese quotidiane.',
     'welcome.step1':'Fotografa uno scontrino con la fotocamera',
     'welcome.step2':'Slippy legge importo e negozio automaticamente',
-    'welcome.step3':'Analizza le spese mensili con AI integrata',
+    'welcome.step3':'Guarda dove vanno i tuoi soldi, mese per mese',
     'welcome.cta':'Aggiungi il primo scontrino →',
     'welcome.ai_hint':'💡 Aggiungi una chiave API Claude nelle Impostazioni per sbloccare l\'analisi AI.',
     'misc.store':'Negozio','misc.over_budget':'Sopra budget','misc.over_budget_dot':'· sopra budget',
@@ -886,7 +896,7 @@ const LANG = {
     'onb.skip':'Skip','onb.next':'Next','onb.start':'Get started',
     'onb.1_title':'Every receipt in its place','onb.1_text':'Add a receipt in seconds, with photo, items and notes. The category picks itself.',
     'onb.2_title':'See where your money goes','onb.2_text':'Monthly dashboard, spending calendar, end-of-month forecast and alerts when you near your budget.',
-    'onb.3_title':'Private by design','onb.3_text':'Your data stays on your iPhone. No account, no ads. AI is optional and uses your own key.',
+    'onb.3_title':'Private by design','onb.3_text':'Your data stays on your iPhone. No account, no ads.',
     'rx.period_all':'All time','rx.period_month':'This month','rx.period_last':'Last month','rx.period_3m':'3 months','rx.period_year':'This year',
     'set.notify':'Budget alerts','set.notify_note':'Get an alert at 80% and 100% of your monthly budget.',
     'notify.80_title':'Budget warning','notify.80_body':'You have spent {pct}% of your {month} budget: {amount} of {budget}.',
@@ -895,7 +905,7 @@ const LANG = {
     'set.backup':'Full backup (JSON)','set.restore_backup':'Restore backup',
     'toast.backup_ok':'Backup downloaded','toast.backup_invalid':'Invalid backup file',
     'toast.backup_restored':'{n} receipts restored','toast.backup_none':'No new receipts in backup',
-    'set.privacy':'Privacy policy','set.backup_note':'Backup includes photos but not API keys.',
+    'set.privacy':'Privacy policy','set.backup_note':'Backup includes photos' + (AI ? ' but not API keys.' : '.'),
     'toast.saved':'Receipt saved!','toast.deleted':'Receipt deleted',
     'toast.updated':'Receipt updated',
     'toast.duplicated':'Receipt duplicated — update date and amount if needed',
@@ -961,7 +971,7 @@ const LANG = {
     'welcome.title':'Welcome to Slippy','welcome.sub':'The smartest way to track daily expenses.',
     'welcome.step1':'Photograph a receipt with the camera',
     'welcome.step2':'Slippy reads amount and store automatically',
-    'welcome.step3':'Analyse monthly expenses with built-in AI',
+    'welcome.step3':'See where your money goes, month by month',
     'welcome.cta':'Add the first receipt →',
     'welcome.ai_hint':'💡 Add a Claude API key in Settings to unlock AI analysis.',
     'misc.store':'Store','misc.over_budget':'Over budget','misc.over_budget_dot':'· over budget',
@@ -1315,6 +1325,7 @@ async function openPrivacy(e) {
   e.preventDefault();
   const page = new DOMParser().parseFromString(await (await fetch('privacy.html')).text(), 'text/html').querySelector('main');
   page.firstElementChild.remove();
+  page.querySelectorAll('[data-web]').forEach(e => e.remove());
   openOverlay('odetail', `
   <div class="nav-row">
     <button class="back-btn" onclick="closeOverlay('odetail')" aria-label="${t('btn.back')}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg> ${t('btn.back')}</button>
@@ -2125,7 +2136,7 @@ function renderDashboard() {
       <div class="ws-row"><span class="ws-num">3</span><div>${t('welcome.step3')}</div></div>
     </div>
     <button class="welcome-cta" onclick="document.getElementById('fab').click()">${t('welcome.cta')}</button>
-    ${!state.settings.apiKey ? `<p class="welcome-hint">${t('welcome.ai_hint')}</p>` : ''}
+    ${AI && !state.settings.apiKey ? `<p class="welcome-hint">${t('welcome.ai_hint')}</p>` : ''}
   </div>` : '';
 
   const weekSection    = sameMonth(mo, new Date()) ? renderWeekSection(state.receipts) : '';
@@ -2167,7 +2178,7 @@ function renderDashboard() {
     <div class="nudge-arr">›</div>
   </div>` : '';
 
-  const nudgeAI = (!state.settings.apiKey && thisRx.length >= 5 && sameMonth(mo, new Date())) ? `
+  const nudgeAI = (AI && !state.settings.apiKey && thisRx.length >= 5 && sameMonth(mo, new Date())) ? `
   <div class="card nudge-card" onclick="gotoTab('s')">
     <div class="nudge-ico">✦</div>
     <div class="nudge-body">
@@ -2493,14 +2504,14 @@ function buildDetailHTML(id) {
       <div class="chips">${chipsHTML}</div>
     </div>
     ${itemsHTML}
-    <div class="card ai-card" id="tip_${id}">
+    ${AI ? `<div class="card ai-card" id="tip_${id}">
       <div class="ai-hdr">
         <span style="font-size:16px">✦</span>
         <h3>${t('dash.ai_tip')}</h3>
         <span class="ai-badge">Claude</span>
       </div>
       ${tipHTML}
-    </div>
+    </div>` : ''}
     ${rawHTML}
     <div class="pad"></div>
   </div>`;
@@ -2586,7 +2597,7 @@ function renderSettings() {
     <div class="snote">${t('set.budget_note')} ${t('set.notify_note')}</div>
     <button class="btn btn-p" style="margin:12px 0 0;width:100%" onclick="saveBudget()">${t('btn.save_budget')}</button>
   </div>
-  <div class="ssel">
+  ${AI ? `<div class="ssel">
     <div class="sshdr">${t('set.claude')}</div>
     <div class="srow" style="flex-direction:column;align-items:stretch;gap:10px;padding:14px 16px">
       <input class="kinp" id="apik" aria-label="${t('set.claude')}" type="password"
@@ -2616,7 +2627,7 @@ function renderSettings() {
       </div>
     </div>
     <div class="snote">${t('set.gemini_note')}</div>
-  </div>
+  </div>` : ''}
   <div class="ssel">
     <div class="sshdr">${t('set.data')}</div>
     <div class="srow si-row" style="${count ? 'cursor:pointer' : ''}" onclick="${count ? 'exportCSV()' : ''}">
@@ -2661,11 +2672,11 @@ function renderSettings() {
       <span class="slbl">${t('set.version')}</span>
       <span class="sval">1.0</span>
     </div>
-    <div class="srow si-row">
+    ${AI ? `<div class="srow si-row">
       <div class="si-ico" style="background:#FF950022">🤖</div>
       <span class="slbl">${t('set.ai_engine')}</span>
       <span class="sval">Gemini 2.5 Flash</span>
-    </div>
+    </div>` : ''}
   </div>
   <div class="settings-brand">
     <img class="settings-brand-ico" src="icon-192.png" alt=""/>

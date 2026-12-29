@@ -26,10 +26,7 @@ Slippy è il modo semplice e privato per tenere traccia delle tue spese.
 • Funziona offline, senza account, senza pubblicità, senza tracciamento
 
 PRIVACY PRIMA DI TUTTO
-Scontrini e foto restano sul tuo dispositivo. Nessun server Slippy, nessun account.
-
-FUNZIONI AI OPZIONALI
-Se inserisci una tua chiave API (Gemini o Claude) puoi leggere automaticamente le foto degli scontrini e ricevere consigli e analisi mensili. Senza chiave, tutto il resto funziona normalmente.
+Gli scontrini vengono letti direttamente sull'iPhone. Scontrini e foto restano sul tuo dispositivo. Nessun server Slippy, nessun account.
 
 ## English
 **Subtitle (max 30):** Receipts & spending, private
@@ -51,16 +48,13 @@ Slippy is the simple, private way to track what you spend.
 • Works offline, no account, no ads, no tracking
 
 PRIVACY FIRST
-Receipts and photos stay on your device. No Slippy servers, no account.
-
-OPTIONAL AI FEATURES
-If you add your own API key (Gemini or Claude) you can read receipt photos automatically and get tips and monthly analysis. Without a key, everything else works normally.
+Receipts are read directly on your iPhone. Receipts and photos stay on your device. No Slippy servers, no account.
 
 ## App Review notes
-Slippy needs no login. All data is stored locally on the device (IndexedDB/localStorage), including receipt photos. Native features: document scanner with on-device text recognition (Vision), photo library, haptic feedback, local notifications for budget alerts. AI features are optional, disabled until the user enters their own API key in Settings, and ask for explicit permission before sending anything to Anthropic or Google; to test without a key, use "+" to add a receipt manually and set a budget in Settings to see alerts.
+Slippy needs no login. All data is stored locally on the device (IndexedDB/localStorage), including receipt photos. Native features: document scanner with on-device text recognition (Vision), photo library, haptic feedback, local notifications for budget alerts. The app uses no AI services and sends no user data to third parties. To test, use "+" to add a receipt manually and set a budget in Settings to see alerts.
 
 ## Privacy "nutrition label"
-Data collected by the developer: **None.** (No analytics, no accounts, no servers.) If the user enables AI with their own key, content is sent directly to Google/Anthropic under the user's own account. Describe that in the review notes and the privacy policy (already in `docs/privacy.html`).
+Data collected by the developer: **None.** (No analytics, no accounts, no servers.)
 Tracking: No.  Export compliance: no non-exempt encryption (`ITSAppUsesNonExemptEncryption` = false is set).
 
 ## Screenshots
