@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       modo:
-        description: 'read = guarda soltanto, write = compila la bozza, build = collega solo la build, images = carica solo le immagini'
+        description: 'read = guarda soltanto, write = compila la bozza, build = collega solo la build, images = carica solo le immagini, compliance = diritti sui contenuti e Cina'
         type: choice
-        options: [read, write, build, images]
+        options: [read, write, build, images, compliance]
         default: read
       build:
         description: 'Numero della build da collegare'

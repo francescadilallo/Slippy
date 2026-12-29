@@ -2,7 +2,7 @@
 // Run by .github/workflows/app-store.yml. MODE=read only prints the current state. The log is public: no contacts, no keys.
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
 const { APPLE_KEY, APPLE_KEY_ID, APPLE_ISSUER_ID, MODE = 'read', BUILD = '' } = process.env;
-const BUNDLE = 'com.francescadilallo.slippy', write = ['write', 'build', 'images'].includes(MODE);
+const BUNDLE = 'com.francescadilallo.slippy', write = ['write', 'build', 'images', 'compliance'].includes(MODE);
 const b64 = x => Buffer.from(x).toString('base64url');
 function token() {
   const now = Math.floor(Date.now() / 1000);
@@ -26,6 +26,7 @@ const problems = [];
 async function step(name, fn) {
   if (MODE === 'build' && name !== 'build') return; // leave texts edited by hand alone
   if (MODE === 'images' && !name.includes('screenshots')) return;
+  if (MODE === 'compliance' && !name.startsWith('compliance')) return;
   try { const r = await fn(); console.log('ok   ' + name + (r ? ': ' + r : '')); return r; }
   catch (e) { problems.push(name); console.log(`::error::${name}: ${e.message}`); }
 }
@@ -67,6 +68,14 @@ for (const [l, x] of Object.entries(LANGS))
   console.log('builds: ' + builds.map(b => `${b.attributes.version} ${b.attributes.processingState}`).join(', '));
   const age = (await api('GET', `/v1/appInfos/${info.id}/ageRatingDeclaration`)).data;
   console.log('age rating: ' + JSON.stringify(age.attributes));
+  console.log('content rights: ' + app.attributes.contentRightsDeclaration);
+  const missing = e => { if (/ 404 /.test(e.message)) return null; throw e; };
+  const prices = await api('GET', `/v1/apps/${app.id}/appPriceSchedule?include=manualPrices,baseTerritory`).catch(missing);
+  console.log('price: ' + (prices ? 'set' : 'not set'));
+  const availability = await api('GET', `/v1/apps/${app.id}/appAvailabilityV2`).catch(missing);
+  const places = availability?.data ? (await api('GET', `/v2/appAvailabilities/${availability.data.id}/territoryAvailabilities?include=territory&limit=200`)).data : [];
+  const china = places.find(p => p.relationships?.territory?.data?.id === 'CHN');
+  console.log(`countries: ${places.filter(p => p.attributes.available).length} of ${places.length}, mainland China: ${china ? china.attributes.available : 'not set'}`);
   if (!write) return;
   if (!['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED'].includes(vstate)) throw new Error('version not editable: ' + vstate);
 
@@ -133,6 +142,13 @@ for (const [l, x] of Object.entries(LANGS))
       throw new Error('Apple is still processing the images');
     });
   }
+  await step('compliance: content rights', () => api('PATCH', `/v1/apps/${app.id}`, { type: 'apps', id: app.id, attributes: { contentRightsDeclaration: 'DOES_NOT_USE_THIRD_PARTY_CONTENT' } }).then(() => 'no third-party content'));
+  // mainland China asks for a security assessment, an AI declaration and a local registration: Slippy is not offered there
+  await step('compliance: mainland China', async () => {
+    if (!china) return 'countries not chosen yet';
+    if (china.attributes.available) await api('PATCH', `/v1/territoryAvailabilities/${china.id}`, { type: 'territoryAvailabilities', id: china.id, attributes: { available: false } });
+    return 'not offered';
+  });
   await step('review notes', async () => {
     const old = await api('GET', `/v1/appStoreVersions/${version.id}/appStoreReviewDetail`).then(r => r.data, e => { if (/ 404 /.test(e.message)) return null; throw e; });
     const attributes = { notes: NOTES, demoAccountRequired: false };
