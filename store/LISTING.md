@@ -4,7 +4,7 @@
 **Category:** Finance (secondary: Productivity)  **Price:** Free  **Age rating:** 4+
 **Support URL:** https://github.com/francescadilallo/Slippy/issues
 **Privacy URL:** https://francescadilallo.github.io/Slippy/privacy.html (assumes GitHub Pages is served from `docs/`; confirm it opens, or use your own domain)
-**Copyright:** 2026 <your name>
+**Copyright:** 2026 Slippy
 
 ## Italiano
 **Sottotitolo (max 30):** Scontrini e spese, in privato
