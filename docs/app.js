@@ -837,7 +837,7 @@ const LANG = {
     'confirm.duplicate':'Questo scontrino sembra un duplicato. Salvare comunque?',
     'confirm.delete_quick':'Eliminare questo scontrino?',
     'confirm.discard':'Uscire senza salvare? I dati inseriti andranno persi.','btn.discard':'Esci senza salvare',
-    'confirm.currency':'Gli importi già salvati non vengono convertiti: cambierà solo il simbolo. Passare a {code}?','btn.change':'Cambia valuta',
+    'confirm.currency':'Gli importi già salvati non vengono convertiti: cambierà solo il simbolo. Passare a {code}?','confirm.import_currency':'Gli importi di questo file sono in {code}, la tua valuta è {main}. Verranno aggiunti senza conversione. Importare comunque?','btn.import':'Importa','btn.change':'Cambia valuta',
     'confirm.delete':'Eliminare questo scontrino? Non sarà possibile annullare.',
     'confirm.delete_all':'Eliminare tutti i {n} scontrini? Non sarà possibile annullare.',
     'detail.products':'Prodotti','detail.category':'Categoria','detail.view_photo':'Vedi foto',
@@ -958,7 +958,7 @@ const LANG = {
     'confirm.duplicate':'This receipt looks like a duplicate. Save anyway?',
     'confirm.delete_quick':'Delete this receipt?',
     'confirm.discard':'Leave without saving? What you entered will be lost.','btn.discard':'Leave without saving',
-    'confirm.currency':'Saved amounts are not converted: only the symbol changes. Switch to {code}?','btn.change':'Change currency',
+    'confirm.currency':'Saved amounts are not converted: only the symbol changes. Switch to {code}?','confirm.import_currency':'Amounts in this file are in {code}, your currency is {main}. They will be added without conversion. Import anyway?','btn.import':'Import','btn.change':'Change currency',
     'confirm.delete':'Delete this receipt? This cannot be undone.',
     'confirm.delete_all':'Delete all {n} receipts? This cannot be undone.',
     'detail.products':'Products','detail.category':'Category','detail.view_photo':'View photo',
@@ -2767,6 +2767,33 @@ function exportBackup() {
     receipts: state.receipts, settings: safeSettings, learned: state.learned };
   saveFile(JSON.stringify(data), `slippy-backup-${localDateStr()}.json`, 'application/json', t('toast.backup_ok'));
 }
+// Amounts carry no currency of their own: an empty app takes the file's currency, otherwise ask first
+function withFileCurrency(code, go) {
+  if (code === mainCur() || !CURRENCIES.some(c => c.code === code)) return go();
+  if (state.receipts.length) {
+    confirmSheet(t('confirm.import_currency', { code, main: mainCur() }), t('btn.import'), go, false);
+    return;
+  }
+  state.settings.currency = code;
+  saveSettings();
+  go();
+}
+// A backup is a file from outside: keep only values of the expected shape
+function cleanReceipt(r) {
+  const f = r.foreign, isDate = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d) && !isNaN(Date.parse(d));
+  return { ...r,
+    id: /^[\w-]+$/.test(r.id) ? r.id : uid(),
+    storeName: String(r.storeName || ''),
+    totalAmount: Number(r.totalAmount),
+    category: CATS.some(c => c.id === r.category) ? r.category : 'other',
+    date: isDate(r.date) ? r.date.slice(0, 10) : null,
+    createdAt: isDate(r.createdAt) ? new Date(r.createdAt).toISOString() : new Date().toISOString(),
+    items: Array.isArray(r.items) ? r.items.filter(i => i && typeof i === 'object') : [],
+    imageDataURL: /^data:image\/[\w+.-]+;base64,[\w+/=\s]+$/.test(r.imageDataURL || '') ? r.imageDataURL : null,
+    foreign: f && CURRENCIES.some(c => c.code === f.code) && f.amount > 0 && f.rate > 0
+      ? { ...f, amount: Number(f.amount), rate: Number(f.rate), base: CURRENCIES.some(c => c.code === f.base) ? f.base : mainCur() } : undefined,
+  };
+}
 function importBackup(input) {
   const file = input.files?.[0];
   if (!file) return;
@@ -2776,14 +2803,23 @@ function importBackup(input) {
       const data = JSON.parse(e.target.result);
       if (data?.app !== 'slippy' || !Array.isArray(data.receipts)) throw new Error('bad');
       const existing = new Set(state.receipts.map(r => r.id));
-      const fresh = data.receipts.filter(r => r && r.id && !existing.has(r.id) && r.totalAmount > 0);
+      const fresh = data.receipts.filter(r => r && r.id && !existing.has(r.id) && r.totalAmount > 0).map(cleanReceipt);
       if (!fresh.length) { toast(t('toast.backup_none')); return; }
-      state.receipts.push(...fresh);
-      if (data.learned && typeof data.learned === 'object') state.learned = { ...data.learned, ...state.learned };
-      saveLearned();
-      persist();
-      renderDashboard(); renderReceipts(); renderSettings();
-      toast(t('toast.backup_restored', { n: fresh.length }));
+      const old = data.settings || {}, wasEmpty = !state.receipts.length;
+      withFileCurrency(old.currency, () => {
+        if (wasEmpty) {
+          if (!state.settings.budget && old.budget > 0) state.settings.budget = Number(old.budget);
+          const rates = Object.entries(old.rates || {}).filter(([k, v]) => /^[A-Z]{3}-[A-Z]{3}$/.test(k) && v > 0).map(([k, v]) => [k, Number(v)]);
+          state.settings.rates = { ...Object.fromEntries(rates), ...state.settings.rates };
+          saveSettings();
+        }
+        state.receipts.push(...fresh);
+        if (data.learned && typeof data.learned === 'object') state.learned = { ...data.learned, ...state.learned };
+        saveLearned();
+        persist();
+        renderDashboard(); renderReceipts(); renderSettings();
+        toast(t('toast.backup_restored', { n: fresh.length }));
+      });
     } catch (_) { toast(t('toast.backup_invalid')); }
     input.value = '';
   };
@@ -2826,6 +2862,15 @@ function importCSV() {
   if (inp) inp.click();
 }
 
+// Reads 1.234,56 and 1,234.56 alike; a lone separator before three digits marks thousands
+function parseAmount(text) {
+  let n = String(text || '').replace(/[^\d.,-]/g, '');
+  const dec = Math.max(n.lastIndexOf(','), n.lastIndexOf('.'));
+  if (dec < 0) return parseFloat(n) || 0;
+  const mixed = n.includes(',') && n.includes('.'), seps = n.match(/[.,]/g).length;
+  if (!mixed && (seps > 1 || /^-?[1-9]\d{0,2}[.,]\d{3}$/.test(n))) return parseFloat(n.replace(/[.,]/g, '')) || 0;
+  return parseFloat(n.slice(0, dec).replace(/[.,]/g, '') + '.' + n.slice(dec + 1)) || 0;
+}
 function handleCSVImport(input) {
   const file = input.files?.[0];
   if (!file) return;
@@ -2837,7 +2882,9 @@ function handleCSVImport(input) {
       if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
       const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
       if (lines.length < 2) { toast(t('toast.csv_invalid')); return; }
-      const header = parseCSVRow(lines[0]).map(h => h.toLowerCase().trim());
+      // Italian spreadsheets separate columns with ;
+      const sep = [',', ';', '\t'].find(c => parseCSVRow(lines[0], c).length > 1) || ',';
+      const header = parseCSVRow(lines[0], sep).map(h => h.toLowerCase().trim());
       const idIdx    = header.indexOf('id');
       const storeIdx = header.indexOf('store');
       const totalIdx = header.findIndex(h => h.includes('total'));
@@ -2847,17 +2894,20 @@ function handleCSVImport(input) {
       const notesIdx = header.indexOf('notes');
       const curIdx   = header.indexOf('currency');
       const rateIdx  = header.indexOf('rate');
+      const mainIdx  = header.indexOf('converted currency');
       if (storeIdx < 0 || totalIdx < 0) { toast(t('toast.csv_format')); return; }
 
       const validCatIds = new Set(CATS.map(c => c.id));
       const existing = new Set(state.receipts.map(r => r.id));
       let added = 0;
+      const fileCur = (mainIdx >= 0 && parseCSVRow(lines[1], sep)[mainIdx]?.toUpperCase().trim()) || mainCur();
+      withFileCurrency(fileCur, () => {
       lines.slice(1).forEach(line => {
-        const cols  = parseCSVRow(line);
-        const id    = (idIdx >= 0 && cols[idIdx]) ? cols[idIdx] : uid();
+        const cols  = parseCSVRow(line, sep);
+        const id    = (idIdx >= 0 && /^[\w-]+$/.test(cols[idIdx] || '')) ? cols[idIdx] : uid();
         if (existing.has(id)) return;
         const store = cols[storeIdx] || t('misc.store');
-        const total = parseFloat((cols[totalIdx] || '0').replace(',', '.')) || 0;
+        const total = parseAmount(cols[totalIdx]);
         if (!(total > 0)) return;
         const rawDate = dateIdx >= 0 ? (cols[dateIdx] || '').trim() : '';
         const dm = rawDate.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
@@ -2878,8 +2928,8 @@ function handleCSVImport(input) {
         const note = notesIdx >= 0 ? (cols[notesIdx] || '') : '';
         const code = curIdx >= 0 ? (cols[curIdx] || '').toUpperCase().trim() : '';
         const rate = rateIdx >= 0 ? parseFloat((cols[rateIdx] || '').replace(',', '.')) : NaN;
-        const foreign = rate > 0 && code !== mainCur() && CURRENCIES.some(c => c.code === code)
-          ? { code, amount: total, rate, base: mainCur() } : undefined;
+        const foreign = rate > 0 && code !== fileCur && CURRENCIES.some(c => c.code === code)
+          ? { code, amount: total, rate, base: fileCur } : undefined;
         existing.add(id);
         state.receipts.push({ id, storeName: store, totalAmount: foreign ? Math.round(total * rate * 100) / 100 : total, foreign, date, category, items, note: note || undefined, createdAt: new Date().toISOString() });
         added++;
@@ -2895,20 +2945,21 @@ function handleCSVImport(input) {
       } else {
         toast(t('toast.csv_none'));
       }
+      });
     } catch(_) { toast(t('toast.csv_error')); }
     input.value = '';
   };
   reader.readAsText(file, 'UTF-8');
 }
 
-function parseCSVRow(line) {
+function parseCSVRow(line, sep = ',') {
   const cols = [];
   let cur = '', inQ = false;
   for (let i = 0; i < line.length; i++) {
     const ch = line[i];
     if (inQ && ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
     else if (ch === '"') { inQ = !inQ; }
-    else if (ch === ',' && !inQ) { cols.push(cur); cur = ''; }
+    else if (ch === sep && !inQ) { cols.push(cur); cur = ''; }
     else { cur += ch; }
   }
   cols.push(cur);
