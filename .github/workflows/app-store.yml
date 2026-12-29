@@ -1,0 +1,37 @@
+name: Bozza App Store
+
+# Compila la bozza su App Store Connect con i testi e le immagini di store/. Non invia mai l'app ad Apple.
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'read = guarda soltanto, write = compila la bozza'
+        type: choice
+        options: [read, write]
+        default: read
+      build:
+        description: 'Numero della build da collegare'
+        default: ''
+
+concurrency:
+  group: app-store
+
+permissions:
+  contents: read
+
+jobs:
+  bozza:
+    name: Bozza
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: App Store Connect
+        env:
+          APPLE_KEY: ${{ secrets.APPLE_KEY }}
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+          MODE: ${{ inputs.modo }}
+          BUILD: ${{ inputs.build }}
+        run: node store/appstore.js
