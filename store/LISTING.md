@@ -58,4 +58,5 @@ Data collected by the developer: **None.** (No analytics, no accounts, no server
 Tracking: No.  Export compliance: no non-exempt encryption (`ITSAppUsesNonExemptEncryption` = false is set).
 
 ## Screenshots
-`store/screenshots/` — 1290x2796 (6.5"/6.7" iPhone). Files `it-*` and `en-*`: dashboard, insights, receipts, detail, add receipt, settings. Upload the 6.7" set; Apple scales for smaller sizes. Demo data only.
+`store/screenshots/`: 1320x2868 (6.9" iPhone), files `it-*` and `en-*`: dashboard, insights, receipts, detail, add receipt, settings. Upload the 6.9" set; Apple scales it for smaller sizes. Invented data only.
+To redo them: Actions > Immagini store > Run workflow, then copy the files from the `immagini-store` branch. Avoid the first days of a month, when the dashboard is nearly empty.

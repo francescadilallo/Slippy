@@ -28,9 +28,9 @@ jobs:
           xcrun simctl install "$udid" ios/build/sim/Build/Products/Debug-iphonesimulator/App.app
           xcrun simctl launch "$udid" com.francescadilallo.slippy; sleep 30
           mkdir -p out; nomi=(x dashboard insights receipts detail add settings)
-          for lingua in it en; do for n in 1 2 3 4 5 6; do
+          for lingua in it en; do [ $lingua = it ] && paese=it_IT || paese=en_GB; for n in 1 2 3 4 5 6; do
             xcrun simctl terminate "$udid" com.francescadilallo.slippy || true
-            SIMCTL_CHILD_SLIPPY_JS="const LANG = '$lingua', STEP = $n; $(cat store/demo.js)" xcrun simctl launch --console-pty "$udid" com.francescadilallo.slippy > /tmp/app.txt 2>&1 &
+            SIMCTL_CHILD_SLIPPY_JS="const LANG = '$lingua', STEP = $n; $(cat store/demo.js)" xcrun simctl launch --console-pty "$udid" com.francescadilallo.slippy -AppleLanguages "($lingua)" -AppleLocale $paese > /tmp/app.txt 2>&1 &
             for _ in $(seq 60); do grep -qa SLIPPY_RESULT /tmp/app.txt && break; sleep 1; done
             grep -a SLIPPY_RESULT /tmp/app.txt | grep -q '"STEP' || { tail -20 /tmp/app.txt; echo "::error::Schermata $lingua $n non riuscita"; exit 1; }
             sleep 3; xcrun simctl io "$udid" screenshot "out/$lingua-$n-${nomi[$n]}.png"; : > /tmp/app.txt
