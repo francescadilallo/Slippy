@@ -2,13 +2,13 @@
 const ReceiptParser = (() => {
   const AMOUNT = /(?<![\d.,/:-])(\d{1,3}(?:[.,' ]\d{3})+|\d+) ?[.,] ?(\d{2})(?![\d%]|[.,/:-]\d| ?%)/g;
   const TOTAL_RULES = [
-    [100, /\btotale complessivo\b/],
+    [100, /\btotale co[mnr]+plessi[vu][o0]\b/],
     [95, /\b(grand total|amount due|balance due|total due|total payable|total to pay|importo pagato|totale pagato|da pagare|totale (euro|eur|documento|scontrino)|total aud)\b|\btotale? ?[€$]/],
     [85, /\b(balance|amount owing|total sale)\b/],
     [80, /\b(totale?|tot)\b/],
     [60, /\b(eftpos|purchase|bancomat|visa|mastercard|amex|carta|pagamento elettronico|importo|amount)\b/],
   ];
-  const NOT_TOTAL = /\b(sub ?-?totale?|parziale|sconto|sconti|discount|saved|savings?|risparmi\w*|resto|change|contant\w*|cash|articoli|pezzi|items|punti|points|rounding|arrotondamento)\b/;
+  const NOT_TOTAL = /\b(sub ?-?totale?|parziale|sconto|sconti|deduzion[ei]|discount|saved|savings?|risparmi\w*|resto|change|contant\w*|cash|articoli|pezzi|items|punti|points|rounding|arrotondamento)\b/;
   const TOTAL_FOR_ITEMS = /\btotale? (for|di|per|su)? ?\d+ (items?|articol[io]|pezz[io])\b/;
   const TAX = /\b(iva|gst|vat|tax|imposta)\b/;
   const TOTAL_INCL_TAX = /^\W*totale? *\(?(inc|incl|including|iva inclusa)\b/;
@@ -46,6 +46,7 @@ const ReceiptParser = (() => {
       else rows.push({ mid, h: l.h, parts: [l] });
     });
     return rows.map(r => ({
+      mid: r.mid,
       h: Math.max(...r.parts.map(p => p.h)),
       text: r.parts.sort((a, b) => a.x - b.x).map(p => p.text.trim()).join('  '),
     }));
@@ -64,13 +65,23 @@ const ReceiptParser = (() => {
       const rule = TOTAL_RULES.find(([, re]) => re.test(low));
       if (!rule) return;
       let found = amounts(row.text);
-      const next = rows[i + 1]?.text || '';
-      if (!found.length && !/[a-z]{4,}/i.test(next)) found = amounts(next);
+      if (!found.length) {
+        // curved paper: the amount can sit just above or below its label, alone on its row
+        const near = [rows[i - 1], rows[i + 1]].filter(r => r && !/[a-z]{2,}/i.test(r.text.replace(/\b(eur|euro|aud|usd|gbp)\b/gi, '')) && amounts(r.text).length)
+          .sort((a, b) => Math.abs(a.mid - row.mid) - Math.abs(b.mid - row.mid));
+        found = near.length ? amounts(near[0].text) : [];
+      }
       if (!found.length) return;
       const amount = found[found.length - 1];
       if (!best || rule[0] > best.score || (rule[0] === best.score && amount > best.amount)) best = { score: rule[0], amount };
     });
     if (!best) return null;
+    // a wrong pairing picks the tax or an item: the amount paid is larger and printed again next to the payment
+    const count = {};
+    const label = rows.findIndex(r => TOTAL_RULES[0][1].test(r.text.toLowerCase()) || /\btotale?\b/i.test(r.text));
+    rows.slice(Math.max(0, label - 1)).flatMap(r => amounts(r.text)).forEach(n => { count[n] = (count[n] || 0) + 1; });
+    const repeated = Object.keys(count).map(Number).filter(n => count[n] > 1 && n > best.amount * 2).sort((a, b) => count[b] - count[a] || b - a)[0];
+    if (label >= 0 && repeated && (count[best.amount] || 0) < 2) return repeated;
     // "$158.36" read as "8158.36": no symbol, starts with 8, far above every other amount
     const others = rows.flatMap(r => amounts(r.text)).filter(n => n !== best.amount);
     const highest = Math.max(0, ...others), fixed = Number(String(best.amount).slice(1));
@@ -150,6 +161,7 @@ const ReceiptParser = (() => {
     const matches = sum => targets.some(x => Math.abs(sum - x) < 0.015);
     const clean = text => {
       let name = text.replace(/\s+/g, ' ').replace(/ ?@.*$/, '').replace(/[ $€£]*\d+[.,]\d{2}.*$/, '').replace(/ \d+([.,]\d+)? ?%.*$/, '').trim();
+      name = name.replace(/^\d{6,} ?/, ''); // barcode
       let qty = 1, m;
       if ((m = name.match(/^(\d{1,2}) ?[x×]? (?=\p{L}|\()/iu)) || (m = name.match(/ [x×]? ?(\d{1,2})$/i))) { qty = +m[1]; name = name.replace(m[0], ''); }
       name = name.replace(/^[^\p{L}\d(]+|[^\p{L}\d)]+$/gu, '');
@@ -159,12 +171,15 @@ const ReceiptParser = (() => {
     const sumOf = list => list.reduce((s, x) => s + x.price, 0);
 
     const byRow = [];
-    let discount = 0;
+    let discount = 0, above = '';
     body.forEach(({ text }) => {
-      const found = amounts(text.replace(/-(?=\s?\d+[.,]\d)/g, ' ')), last = found[found.length - 1];
+      const found = amounts(text.replace(/-(?=\s?\d+[.,]\d)/g, ' ')), last = found[found.length - 1], title = above;
+      above = !last && named(text) ? text : '';
       if (!last) return;
       if (/-\s?[$€£]?\s?\d/.test(text) && NOT_TOTAL.test(text.toLowerCase())) { discount += last; return; }
       if (named(text) && !TOTAL_RULES.some(([, re]) => re.test(text.toLowerCase()))) byRow.push({ name: clean(text), price: last });
+      // name on one row, "2 X 5,99  11,98" on the next
+      else if (title && /^\W*\d{1,3} ?[x×*]/i.test(text)) byRow.push({ name: (parseInt(text.replace(/^\D+/, ''), 10) > 1 ? parseInt(text.replace(/^\D+/, ''), 10) + ' × ' : '') + clean(title), price: last });
       else if (/=/.test(text) && byRow.length) byRow[byRow.length - 1].price = last; // "4 x $55.00 = $220.00"
     });
     if (byRow.length && matches(sumOf(byRow) - discount)) return byRow.filter(x => x.name);

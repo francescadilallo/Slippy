@@ -144,7 +144,7 @@ public final class ReceiptScannerPlugin: CAPPlugin, CAPBridgedPlugin {
                 if !includeImage { return call.reject(error.localizedDescription) }
             }
             var result: [String: Any] = ["lines": lines]
-            if includeImage, let jpeg = pages.first?.jpegData(compressionQuality: 0.85) {
+            if includeImage, let jpeg = Self.joined(pages)?.jpegData(compressionQuality: 0.85) {
                 result["dataUrl"] = "data:image/jpeg;base64," + jpeg.base64EncodedString()
             }
             call.resolve(result)
@@ -153,37 +153,83 @@ public final class ReceiptScannerPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// Righe di testo con posizione da 0 a 1, dall'alto a sinistra; le pagine successive proseguono in basso.
     private static func lines(in image: UIImage, page: Int) throws -> [[String: Any]] {
-        guard let cgImage = image.cgImage else { return [] }
+        guard let cgImage = upright(image).cgImage else { return [] }
+        // Vision rimpicciolisce le immagini: di uno scontrino lungo perderebbe metà delle righe, quindi si legge a pezzi
+        let width = cgImage.width, height = cgImage.height, tile = width * 3 / 2, overlap = width / 4
+        guard height > width * 2 else { return try read(cgImage, top: 0, fullHeight: height, page: page) }
+        var lines: [[String: Any]] = []
+        var top = 0
+        while true {
+            let bottom = min(top + tile, height)
+            if let piece = cgImage.cropping(to: CGRect(x: 0, y: top, width: width, height: bottom - top)) {
+                for line in try read(piece, top: top, fullHeight: height, page: page) where !repeated(line, in: lines) {
+                    lines.append(line)
+                }
+            }
+            if bottom == height { return lines }
+            top = bottom - overlap
+        }
+    }
+
+    /// La stessa riga letta in due pezzi vicini.
+    private static func repeated(_ line: [String: Any], in lines: [[String: Any]]) -> Bool {
+        func box(_ line: [String: Any]) -> (x: Double, w: Double, mid: Double, h: Double) {
+            let h = line["h"] as? Double ?? 0
+            return (line["x"] as? Double ?? 0, line["w"] as? Double ?? 0, (line["y"] as? Double ?? 0) + h / 2, h)
+        }
+        let a = box(line)
+        return lines.suffix(80).contains {
+            let b = box($0)
+            return abs(a.mid - b.mid) < min(a.h, b.h) * 0.6 && min(a.x + a.w, b.x + b.w) - max(a.x, b.x) > min(a.w, b.w) * 0.5
+        }
+    }
+
+    /// Uno scontrino lungo può essere fotografato in più pagine: la foto salvata le contiene tutte, una sotto l'altra.
+    private static func joined(_ pages: [UIImage]) -> UIImage? {
+        guard pages.count > 1 else { return pages.first }
+        let width = min(1200, pages.map { $0.size.width }.max() ?? 1200)
+        let heights = pages.map { $0.size.height * width / max($0.size.width, 1) }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: CGSize(width: width, height: heights.reduce(0, +)), format: format).image { _ in
+            var y: CGFloat = 0
+            for (page, height) in zip(pages, heights) {
+                page.draw(in: CGRect(x: 0, y: y, width: width, height: height))
+                y += height
+            }
+        }
+    }
+
+    private static func upright(_ image: UIImage) -> UIImage {
+        guard image.imageOrientation != .up else { return image }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = image.scale
+        return UIGraphicsImageRenderer(size: image.size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: image.size)) }
+    }
+
+    /// Legge un pezzo che inizia a `top`; posizioni e altezze sono riferite all'immagine intera.
+    private static func read(_ cgImage: CGImage, top: Int, fullHeight: Int, page: Int) throws -> [[String: Any]] {
+        let scale = Double(cgImage.height) / Double(fullHeight), start = Double(top) / Double(fullHeight)
+        let isFirst = top == 0, isLast = top + cgImage.height >= fullHeight
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = ["it-IT", "en-US"]
         request.usesLanguageCorrection = false // "corregge" anche cifre e nomi dei negozi
-        try VNImageRequestHandler(cgImage: cgImage, orientation: orientation(of: image), options: [:]).perform([request])
+        try VNImageRequestHandler(cgImage: cgImage, options: [:]).perform([request])
         let observations = (request.results as? [VNRecognizedTextObservation]) ?? []
         return observations.compactMap { observation -> [String: Any]? in
             guard let text = observation.topCandidates(1).first?.string else { return nil }
             let box = observation.boundingBox
+            // riga tagliata dal bordo del pezzo: è intera in quello accanto
+            if (!isFirst && box.maxY > 0.995) || (!isLast && box.minY < 0.005) { return nil }
             // pendenza della riga: serve a raddrizzare le foto storte
             let run = observation.topRight.x - observation.topLeft.x
             let slope = run > 0.001 ? Double((observation.topLeft.y - observation.topRight.y) / run) : 0
             // altezza vera del testo: quella del riquadro cresce con l'inclinazione
             let height = min(Double(box.height), abs(Double(observation.topLeft.y - observation.bottomLeft.y)))
-            return ["text": text, "x": Double(box.minX), "y": Double(1 - box.midY) - height / 2 + Double(page),
-                    "w": Double(box.width), "h": height, "slope": slope, "page": page]
-        }
-    }
-
-    private static func orientation(of image: UIImage) -> CGImagePropertyOrientation {
-        switch image.imageOrientation {
-        case .up: return .up
-        case .down: return .down
-        case .left: return .left
-        case .right: return .right
-        case .upMirrored: return .upMirrored
-        case .downMirrored: return .downMirrored
-        case .leftMirrored: return .leftMirrored
-        case .rightMirrored: return .rightMirrored
-        @unknown default: return .up
+            return ["text": text, "x": Double(box.minX), "y": start + (Double(1 - box.midY) - height / 2) * scale + Double(page),
+                    "w": Double(box.width), "h": height * scale, "slope": slope * scale, "page": page]
         }
     }
 }

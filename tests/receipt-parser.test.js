@@ -152,3 +152,19 @@ test('conto e ricevuta della carta nella stessa foto', () => {
 });
 
 test('nessun testo', () => assert.deepStrictEqual(parse([], today), { store: null, date: null, total: null, currency: null, items: [], paid: null }));
+
+// A long Tezenis receipt: curved paper leaves the total just above its label
+const tezenis = tilt => [
+  ['TEZENIS', .3, .01, .4, .02], ['8058846761489 SLIP MICRO TAGLIO VIVO', .07, .10, .55, .008], ['2 X 5,99', .08, .115, .13, .008], ['11,98 A', .83, .115, .1, .008],
+  ['8058846761555 CALZE LUNGHE', .07, .13, .5, .008], ['1 X 14,38', .08, .145, .13, .008], ['14,38 A', .83, .145, .1, .008],
+  ['DEDUZIONE', .08, .16, .15, .008], ['-2,40', .85, .16, .09, .008], ['Sacchetto piccolo', .07, .175, .26, .008], ['0,20 A', .84, .175, .11, .008],
+  ['TOTALE COMPLESSIVO', .07, .195, .36, .014], ['24,16', .84, .195 - tilt, .11, .014], ['DI CUI IVA', .07, .215, .2, .008], ['4,36', .86, .215, .09, .008],
+  ['PAGAMENTO ELETTRONICO', .07, .23, .42, .008], ['24,16', .84, .23, .11, .008], ['IMPORTO PAGATO', .07, .245, .28, .008], ['24,16', .84, .245, .11, .008], ['29-12-2026 17:20', .07, .27, .3, .008],
+].map(([text, x, y, w, h]) => ({ text, x, y, w, h, slope: 0 }));
+test('the VAT under the total is never the total', () => {
+  for (const tilt of [0, .008, .01, .012, .015]) assert.equal(parse(tezenis(tilt), new Date(2026, 11, 30)).total, 24.16, 'tilt ' + tilt);
+});
+test('products with quantity and price on the row below the name', () => {
+  assert.deepEqual(parse(tezenis(0), new Date(2026, 11, 30)).items, [
+    { name: '2 × SLIP MICRO TAGLIO VIVO', price: 11.98 }, { name: 'CALZE LUNGHE', price: 14.38 }, { name: 'Sacchetto piccolo', price: .2 }]);
+});

@@ -24,7 +24,7 @@ const CATS = [
   { id:'shopping', nameEn:'Shopping',    name:'Shopping',      icon:'🛍️', color:'#007AFF',
     kw:['amazon','zalando','h&m','zara','ikea','obi','leroy','bricofer','brico','decathlon','tiger','primark','shein','aliexpress','ebay','shopping','centrocommerciale'] },
   { id:'clothing', nameEn:'Clothing',    name:'Abbigliamento', icon:'👗', color:'#AF52DE',
-    kw:['abbigliamento','moda','clothing','fashion','boutique','sartoria','calzature','scarpe','bershka','pull&bear','mango','massimo dutti','lacoste','nike','adidas','footlocker'] },
+    kw:['tezenis','intimissimi','calzedonia','yamamay','ovs','benetton','stradivarius','uniqlo','terranova','alcott','piazza italia','abbigliamento','moda','clothing','fashion','boutique','sartoria','calzature','scarpe','bershka','pull&bear','mango','massimo dutti','lacoste','nike','adidas','footlocker'] },
   { id:'electronics', nameEn:'Electronics', name:'Elettronica',   icon:'📱', color:'#5856D6',
     kw:['mediaworld','euronics','unieuro','apple','fnac','trony','electronics','informatica','tech','samsung','google','microsoft','iphone','ipad','computer','laptop','telefono'] },
   { id:'health', nameEn:'Health & Sport',      name:'Salute & Sport', icon:'🏋️', color:'#64D2FF',
@@ -714,14 +714,16 @@ function leaveEdit(id) { askDiscard(editValues() !== _editBefore, () => { state.
 // ── IMAGE FULLSCREEN ─────────────────────────────────────────
 function openImage(receiptId) {
   const r = state.receipts.find(x => x.id === receiptId);
-  if (!r?.imageDataURL) return;
+  if (r?.imageDataURL) showImage(r.imageDataURL);
+}
+function showImage(url) {
   const el = document.getElementById('oimg');
   el.innerHTML = `
-    <img src="${r.imageDataURL}"
+    <img src="${url}" alt=""
       onclick="zoomImage(event)"/>
     <button onclick="closeImage()"
       style="position:fixed;top:calc(env(safe-area-inset-top,44px) + 12px);right:16px;
-             background:rgba(255,255,255,.15);backdrop-filter:blur(8px);border:none;
+             background:rgba(60,60,67,.75);backdrop-filter:blur(8px);border:none;
              color:#fff;width:44px;height:44px;border-radius:50%;font-size:16px;
              cursor:pointer;display:flex;align-items:center;justify-content:center;
              font-family:inherit">✕</button>`;
@@ -731,6 +733,7 @@ function openImage(receiptId) {
 function zoomImage(e) {
   const el = document.getElementById('oimg'), b = e.target.getBoundingClientRect();
   const fx = (e.clientX - b.left) / b.width, fy = (e.clientY - b.top) / b.height;
+  el.classList.toggle('tall', e.target.naturalHeight > e.target.naturalWidth * 2.2);
   if (!el.classList.toggle('zoom')) return;
   const n = e.target.getBoundingClientRect();
   el.scrollTo(n.left + el.scrollLeft + n.width * fx - el.clientWidth / 2, n.top + el.scrollTop + n.height * fy - el.clientHeight / 2);
@@ -763,7 +766,7 @@ const LANG = {
     'btn.save_changes':'Salva Modifiche','btn.save_anyway':'Salva Comunque',
     'btn.delete':'Elimina','btn.delete_receipt':'Elimina Scontrino','btn.duplicate':'Duplica Scontrino',
     'btn.edit':'Modifica','btn.back':'Indietro','btn.camera':'Fotocamera',
-    'btn.library':'Scegli dalla Libreria','btn.remove_photo':'Rimuovi foto',
+    'btn.library':'Scegli dalla Libreria','btn.remove_photo':'Rimuovi foto','btn.change_photo':'Cambia foto',
     'btn.analyze_ai':'✨ Analizza con AI','btn.analyzing':'⧗ Analisi in corso…',
     'btn.prefilled':'✓ Pre-compilato','btn.analyze_month':'Analizza questo mese →',
     'btn.regenerate':'↺ Rigenera','btn.retry':'Riprova','btn.get_advice':'Ottieni consiglio',
@@ -884,7 +887,7 @@ const LANG = {
     'btn.save_changes':'Save Changes','btn.save_anyway':'Save Anyway',
     'btn.delete':'Delete','btn.delete_receipt':'Delete Receipt','btn.duplicate':'Duplicate Receipt',
     'btn.edit':'Edit','btn.back':'Back','btn.camera':'Camera',
-    'btn.library':'Choose from Library','btn.remove_photo':'Remove photo',
+    'btn.library':'Choose from Library','btn.remove_photo':'Remove photo','btn.change_photo':'Change photo',
     'btn.analyze_ai':'✨ Analyse with AI','btn.analyzing':'⧗ Analysing…',
     'btn.prefilled':'✓ Pre-filled','btn.analyze_month':'Analyse this month →',
     'btn.regenerate':'↺ Regenerate','btn.retry':'Retry','btn.get_advice':'Get advice',
@@ -1016,23 +1019,30 @@ function changeLang(lang) {
   if (_nativeTabs) setupNativeTabs();
 }
 
+// short names must be whole words: "eni" is not in "Tezenis"
+function hasKeyword(name, k) {
+  if (k.length > 5) return name.includes(k);
+  return new RegExp(`(?<![\\p{L}\\d])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\d])`, 'u').test(name);
+}
 function categorize(storeName) {
   const s = (storeName || '').toLowerCase();
   if (state.learned[s]) return state.learned[s];
   for (const c of CATS) {
-    if (c.kw.some(k => s.includes(k))) return c.id;
+    if (c.kw.some(k => hasKeyword(s, k.trim()))) return c.id;
   }
   return 'other';
 }
 
 
-// ── PHOTO → RESIZED DATA URL (max 1200px, JPEG 0.82) ──────────
+// ── PHOTO → RESIZED DATA URL (JPEG 0.82) ──────────────────────
+// Long side max 1200px, but a long receipt keeps enough width to stay readable
 function resizeDataURL(src, side = 1200, cover = false) {
   return new Promise((res, rej) => {
     const img = new Image();
     img.onerror = rej;
     img.onload = () => {
-      const scale = Math.min(1, side / (cover ? Math.min(img.width, img.height) : Math.max(img.width, img.height)));
+      let scale = Math.min(1, side / (cover ? Math.min(img.width, img.height) : Math.max(img.width, img.height)));
+      if (!cover) scale = Math.min(1, Math.max(scale, Math.min(700 / Math.min(img.width, img.height), 4000 / Math.max(img.width, img.height))));
       const w = Math.round(img.width * scale), h = Math.round(img.height * scale);
       const c = document.createElement('canvas');
       c.width = w; c.height = h;
@@ -1153,7 +1163,8 @@ function photoAreaHTML(url, editing) {
           <span style="font-size:13px">${t(nativePlugin('ReceiptScanner') && !editing ? 'form.scan' : 'form.photo')}</span>
         </div>
         <div id="photo-preview-wrap" style="display:${url ? 'block' : 'none'};position:relative;width:100%">
-          <img id="photo-preview" src="${url || ''}" alt="" style="width:100%;max-height:200px;object-fit:cover;border-radius:8px;display:block"/>
+          <img id="photo-preview" src="${url || ''}" alt="${t('detail.photo_title')}" onclick="event.stopPropagation();showImage(this.src)" style="width:100%;max-height:340px;object-fit:contain;border-radius:8px;display:block"/>
+          <button type="button" id="photo-change" style="display:block;margin:0 auto;min-height:44px;padding:0 16px;background:none;border:none;color:var(--accent);font:inherit;font-size:15px">${t('btn.change_photo')}</button>
           <button onclick="event.stopPropagation();removePendingPhoto()" aria-label="${t('btn.remove_photo')}" style="position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;border:none;font-size:15px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer">✕</button>
         </div>
       </div>`;
