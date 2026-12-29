@@ -483,6 +483,7 @@ async function shareMonthSummary(moKey) {
 // ── FORECAST ─────────────────────────────────────────────────
 function renderForecastSection(thisRx, mo) {
   const now = new Date();
+  thisRx = thisRx.filter(r => parseDate(r.date || r.createdAt) <= now);
   if (!sameMonth(now, mo) || thisRx.length < 3) return '';
   const day = now.getDate();
   const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
@@ -1233,6 +1234,7 @@ function setQuickAmt(id, val) {
 }
 
 function saveManualEntry() {
+  if (!document.getElementById('oscanner').classList.contains('on')) return; // second tap, already saved
   const name  = (document.getElementById('mn')?.value || '').trim() || t('misc.store');
   const date  = document.getElementById('md')?.value || localDateStr();
   const catId = document.getElementById('mc')?.value || 'other';
@@ -1274,10 +1276,21 @@ function _doSaveManual(name, money, date, catId, note) {
 // A tab is rebuilt only if its data changed since it was last drawn
 let _dataVer = 0;
 const _drawn = {};
+// iOS keeps the app suspended for days: follow the calendar when it comes back
+let _today = localDateStr();
+function rollDay() {
+  if (_today === localDateStr()) return;
+  if (sameMonth(state.dashMonth, parseDate(_today))) state.dashMonth = new Date();
+  _today = localDateStr();
+  if (state.tab === 'd') renderDashboard();
+  if (state.tab === 'r') renderReceipts();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) rollDay(); });
 function drawKey(tab) {
   return [_dataVer, localDateStr(), tab === 'r' ? [state.filterCat, state.filterPeriod, state.filterDay, state.sortOrder, state.searchQ].join('|') : ''].join('#');
 }
 function gotoTab(tab) {
+  rollDay();
   haptic('light');
   const view = document.getElementById('v' + tab);
   if (state.tab === tab) view.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1624,7 +1637,9 @@ function renderWeekSection(allRx) {
   const weekStart = new Date(now); weekStart.setDate(now.getDate() - dow); weekStart.setHours(0,0,0,0);
   const lastWeekStart = new Date(weekStart); lastWeekStart.setDate(weekStart.getDate() - 7);
 
-  const thisW = allRx.filter(r => parseDate(r.date || r.createdAt) >= weekStart);
+  const nextWeekStart = new Date(weekStart); nextWeekStart.setDate(weekStart.getDate() + 7);
+
+  const thisW = allRx.filter(r => { const d = parseDate(r.date || r.createdAt); return d >= weekStart && d < nextWeekStart; });
   const lastW = allRx.filter(r => { const d = parseDate(r.date||r.createdAt); return d >= lastWeekStart && d < weekStart; });
   if (!thisW.length) return '';
 
@@ -2049,7 +2064,7 @@ function renderYearlySection() {
     <div class="yearly-hdr">${t('year.title', {year})}</div>
     <div class="yearly-stats">
       <div class="ys-item">
-        <div class="ys-val">${fmt(yearTotal)}</div>
+        <div class="ys-val" style="--n:${fmt(yearTotal).length}">${fmt(yearTotal)}</div>
         <div class="ys-lbl">${t('year.total')}</div>
       </div>
       <div class="ys-divider"></div>
@@ -2059,7 +2074,7 @@ function renderYearlySection() {
       </div>
       <div class="ys-divider"></div>
       <div class="ys-item">
-        <div class="ys-val">${fmt(avgMonthly)}</div>
+        <div class="ys-val" style="--n:${fmt(avgMonthly).length}">${fmt(avgMonthly)}</div>
         <div class="ys-lbl">${t('year.avg_month')}</div>
       </div>
     </div>

@@ -547,8 +547,8 @@ select.finp{-webkit-appearance:none;cursor:pointer}
 .yearly-card{margin:10px 16px 0;padding:16px 18px}
 .yearly-hdr{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--lbl2);margin-bottom:12px}
 .yearly-stats{display:flex;align-items:stretch;gap:0;background:var(--bg2);border-radius:12px;overflow:hidden;margin-bottom:12px}
-.ys-item{flex:1;padding:12px 8px;text-align:center}
-.ys-val{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--lbl)}
+.ys-item{flex:1;min-width:0;padding:12px 4px;text-align:center}
+.ys-val{white-space:nowrap;line-height:20px;font-size:min(16px,calc((min(100vw,430px) - 96px)*.5/var(--n,4)));font-weight:800;font-variant-numeric:tabular-nums;color:var(--lbl)}
 .ys-lbl{font-size:11px;color:var(--lbl2);margin-top:2px}
 .ys-divider{width:.5px;background:var(--sep);flex-shrink:0}
 .yearly-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:14px;color:var(--lbl)}
