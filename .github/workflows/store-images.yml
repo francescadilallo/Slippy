@@ -1,0 +1,45 @@
+name: Immagini store
+
+# Fotografa l'app vera nel simulatore (dati inventati) e salva le immagini nel branch immagini-store
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  immagini:
+    name: Immagini
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compila e fotografa
+        run: |
+          set -o pipefail
+          export LANG=en_US.UTF-8
+          npm ci --no-audit --no-fund && npx cap sync ios
+          xcodebuild build -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build/sim CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|BUILD"
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r,ds in sorted(json.load(sys.stdin)['devices'].items()) if 'iOS' in r for d in ds if 'Pro Max' in d['name']][-1])")
+          xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b >/dev/null
+          xcrun simctl ui "$udid" appearance light
+          xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+          xcrun simctl install "$udid" ios/build/sim/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch "$udid" com.francescadilallo.slippy; sleep 30
+          mkdir -p out; nomi=(x dashboard insights receipts detail add settings)
+          for lingua in it en; do for n in 1 2 3 4 5 6; do
+            xcrun simctl terminate "$udid" com.francescadilallo.slippy || true
+            SIMCTL_CHILD_SLIPPY_JS="const LANG = '$lingua', STEP = $n; $(cat store/demo.js)" xcrun simctl launch --console-pty "$udid" com.francescadilallo.slippy > /tmp/app.txt 2>&1 &
+            for _ in $(seq 60); do grep -qa SLIPPY_RESULT /tmp/app.txt && break; sleep 1; done
+            grep -a SLIPPY_RESULT /tmp/app.txt | grep -q '"STEP' || { tail -20 /tmp/app.txt; echo "::error::Schermata $lingua $n non riuscita"; exit 1; }
+            sleep 3; xcrun simctl io "$udid" screenshot "out/$lingua-$n-${nomi[$n]}.png"; : > /tmp/app.txt
+          done; done
+          sips -g pixelWidth -g pixelHeight out/it-1-dashboard.png
+      - name: Salva nel branch immagini-store
+        run: |
+          export GIT_DIR="$GITHUB_WORKSPACE/.git" GIT_WORK_TREE="$GITHUB_WORKSPACE/out" GIT_INDEX_FILE="$RUNNER_TEMP/indice"
+          export GIT_AUTHOR_NAME="github-actions[bot]" GIT_COMMITTER_NAME="github-actions[bot]"
+          export GIT_AUTHOR_EMAIL="github-actions[bot]@users.noreply.github.com" GIT_COMMITTER_EMAIL="github-actions[bot]@users.noreply.github.com"
+          cd out && git add -A .
+          git push --force origin "$(git commit-tree "$(git write-tree)" -m "Immagini di $GITHUB_SHA"):refs/heads/immagini-store"
