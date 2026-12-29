@@ -58,5 +58,6 @@ Data collected by the developer: **None.** (No analytics, no accounts, no server
 Tracking: No.  Export compliance: no non-exempt encryption (`ITSAppUsesNonExemptEncryption` = false is set).
 
 ## Screenshots
-`store/screenshots/`: 1320x2868 (6.9" iPhone), files `it-*` and `en-*`: dashboard, insights, receipts, detail, add receipt, settings. Upload the 6.9" set; Apple scales it for smaller sizes. Invented data only.
-To redo them: Actions > Immagini store > Run workflow, then copy the files from the `immagini-store` branch. Avoid the first days of a month, when the dashboard is nearly empty.
+`store/screenshots/` (1320x2868, large display) and `store/screenshots/medium/` (1206x2622, the size Apple requires), files `it-*` and `en-*`: dashboard, insights, receipts, detail, add receipt, settings. Invented data only.
+To redo them: Actions > Immagini store (once per display), copy the files from the `immagini-store` branch, then Actions > Bozza App Store with `images`. Avoid the first days of a month, when the dashboard is nearly empty.
+Optional and left empty: iPhone Duo (required from April 2027 for apps built with the iOS 27.1 SDK), header and search results.

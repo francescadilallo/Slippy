@@ -3,6 +3,12 @@ name: Immagini store
 # Fotografa l'app vera nel simulatore (dati inventati) e salva le immagini nel branch immagini-store
 on:
   workflow_dispatch:
+    inputs:
+      schermo:
+        description: 'grande = Pro Max 1320x2868, medio = Pro 1206x2622'
+        type: choice
+        options: [grande, medio]
+        default: grande
 
 permissions:
   contents: write
@@ -12,6 +18,8 @@ jobs:
     name: Immagini
     runs-on: macos-26-intel
     timeout-minutes: 60
+    env:
+      SCHERMO: ${{ inputs.schermo }}
     steps:
       - uses: actions/checkout@v4
       - name: Compila e fotografa
@@ -21,7 +29,7 @@ jobs:
           npm ci --no-audit --no-fund && npx cap sync ios
           xcodebuild build -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build/sim CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|BUILD"
-          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r,ds in sorted(json.load(sys.stdin)['devices'].items()) if 'iOS' in r for d in ds if 'Pro Max' in d['name']][-1])")
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r,ds in sorted(json.load(sys.stdin)['devices'].items()) if 'iOS' in r for d in ds if 'iPhone' in d['name'] and d['name'].endswith('Pro Max' if '$SCHERMO' == 'grande' else 'Pro')][-1])")
           xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b >/dev/null
           xcrun simctl ui "$udid" appearance light
           xcrun simctl install "$udid" ios/build/sim/Build/Products/Debug-iphonesimulator/App.app
@@ -48,7 +56,9 @@ jobs:
             # App Store Connect non accetta immagini con trasparenza
             sips -s format jpeg -s formatOptions 95 /tmp/foto.png --out "out/$lingua-$n-${nomi[$n]}.jpg" >/dev/null
           done; done
-          sips -g pixelWidth -g pixelHeight out/it-1-dashboard.jpg
+          [ "$SCHERMO" = grande ] && misura=1320x2868 || misura=1206x2622
+          vera=$(sips -g pixelWidth -g pixelHeight out/it-1-dashboard.jpg | awk '/pixel/{print $2}' | paste -sd x -)
+          [ "$vera" = "$misura" ] || { echo "::error::Misura $vera invece di $misura"; exit 1; }
       - name: Salva nel branch immagini-store
         run: |
           export GIT_DIR="$GITHUB_WORKSPACE/.git" GIT_WORK_TREE="$GITHUB_WORKSPACE/out" GIT_INDEX_FILE="$RUNNER_TEMP/indice"

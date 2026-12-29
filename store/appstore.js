@@ -2,7 +2,7 @@
 // Run by .github/workflows/app-store.yml. MODE=read only prints the current state. The log is public: no contacts, no keys.
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
 const { APPLE_KEY, APPLE_KEY_ID, APPLE_ISSUER_ID, MODE = 'read', BUILD = '' } = process.env;
-const BUNDLE = 'com.francescadilallo.slippy', write = MODE === 'write' || MODE === 'build';
+const BUNDLE = 'com.francescadilallo.slippy', write = ['write', 'build', 'images'].includes(MODE);
 const b64 = x => Buffer.from(x).toString('base64url');
 function token() {
   const now = Math.floor(Date.now() / 1000);
@@ -25,6 +25,7 @@ async function api(method, url, data) {
 const problems = [];
 async function step(name, fn) {
   if (MODE === 'build' && name !== 'build') return; // leave texts edited by hand alone
+  if (MODE === 'images' && !name.includes('screenshots')) return;
   try { const r = await fn(); console.log('ok   ' + name + (r ? ': ' + r : '')); return r; }
   catch (e) { problems.push(name); console.log(`::error::${name}: ${e.message}`); }
 }
@@ -102,8 +103,10 @@ for (const [l, x] of Object.entries(LANGS))
       loc = now ? (await api('PATCH', `/v1/appStoreVersionLocalizations/${now.id}`, { type: 'appStoreVersionLocalizations', id: now.id, attributes })).data
         : (await api('POST', '/v1/appStoreVersionLocalizations', { type: 'appStoreVersionLocalizations', attributes: { locale, ...attributes }, relationships: { appStoreVersion: { data: { type: 'appStoreVersions', id: version.id } } } })).data;
     });
-    if (loc) await step(`${locale} screenshots`, async () => {
-      const type = 'APP_IPHONE_67', dir = path.join(__dirname, 'screenshots');
+    loc = loc || verLocs.find(l => l.attributes.locale === locale);
+    // large display and medium display (the size Apple asks for)
+    if (loc) for (const [type, folder] of [['APP_IPHONE_67', 'screenshots'], ['APP_IPHONE_61', 'screenshots/medium']]) await step(`${locale} screenshots ${type}`, async () => {
+      const dir = path.join(__dirname, folder);
       const files = fs.readdirSync(dir).filter(f => f.startsWith(lang + '-') && f.endsWith('.jpg')).sort();
       let set = (await api('GET', `/v1/appStoreVersionLocalizations/${loc.id}/appScreenshotSets`)).data.find(s => s.attributes.screenshotDisplayType === type);
       set = set || (await api('POST', '/v1/appScreenshotSets', { type: 'appScreenshotSets', attributes: { screenshotDisplayType: type }, relationships: { appStoreVersionLocalization: { data: { type: 'appStoreVersionLocalizations', id: loc.id } } } })).data;
