@@ -63,9 +63,15 @@ for (const [l, x] of Object.entries(LANGS))
   for (const l of verLocs) {
     const sets = (await api('GET', `/v1/appStoreVersionLocalizations/${l.id}/appScreenshotSets?include=appScreenshots`));
     console.log(`version ${l.attributes.locale}: description ${(l.attributes.description || '').length} chars, keywords ${(l.attributes.keywords || '').length}, screenshots ${(sets.included || []).length}`);
+    for (const set of sets.data) {
+      const shots = (await api('GET', `/v1/appScreenshotSets/${set.id}/appScreenshots`)).data;
+      console.log(`  ${set.attributes.screenshotDisplayType}: ` + shots.map(x => `${x.attributes.fileName} ${(x.attributes.assetDeliveryState || {}).state}`).join(', '));
+    }
   }
   const builds = (await api('GET', `/v1/builds?filter[app]=${app.id}&sort=-uploadedDate&limit=10`)).data;
   console.log('builds: ' + builds.map(b => `${b.attributes.version} ${b.attributes.processingState}`).join(', '));
+  const linked = (await api('GET', `/v1/appStoreVersions/${version.id}/build`)).data;
+  console.log('linked build: ' + (linked ? linked.attributes.version : 'none'));
   const age = (await api('GET', `/v1/appInfos/${info.id}/ageRatingDeclaration`)).data;
   console.log('age rating: ' + JSON.stringify(age.attributes));
   console.log('content rights: ' + app.attributes.contentRightsDeclaration);
