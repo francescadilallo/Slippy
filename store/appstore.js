@@ -2,7 +2,7 @@
 // Run by .github/workflows/app-store.yml. MODE=read only prints the current state. The log is public: no contacts, no keys.
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
 const { APPLE_KEY, APPLE_KEY_ID, APPLE_ISSUER_ID, MODE = 'read', BUILD = '' } = process.env;
-const BUNDLE = 'com.francescadilallo.slippy', write = MODE === 'write';
+const BUNDLE = 'com.francescadilallo.slippy', write = MODE === 'write' || MODE === 'build';
 const b64 = x => Buffer.from(x).toString('base64url');
 function token() {
   const now = Math.floor(Date.now() / 1000);
@@ -24,6 +24,7 @@ async function api(method, url, data) {
 }
 const problems = [];
 async function step(name, fn) {
+  if (MODE === 'build' && name !== 'build') return; // leave texts edited by hand alone
   try { const r = await fn(); console.log('ok   ' + name + (r ? ': ' + r : '')); return r; }
   catch (e) { problems.push(name); console.log(`::error::${name}: ${e.message}`); }
 }
@@ -142,5 +143,5 @@ for (const [l, x] of Object.entries(LANGS))
     return BUILD;
   });
   if (problems.length) { console.log('not done: ' + problems.join(', ')); process.exitCode = 1; }
-  else console.log('::notice::Draft filled in, not submitted');
+  else console.log('::notice::Draft updated, not submitted');
 })().catch(e => { console.log('::error::' + e.message); process.exitCode = 1; });
