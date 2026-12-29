@@ -2,8 +2,8 @@
 
 **Name:** Slippy (try "Slippy: Scontrini e Spese" / "Slippy: Receipt Tracker" if the name is taken)
 **Category:** Finance (secondary: Productivity)  **Price:** Free  **Age rating:** 4+
-**Support URL:** https://github.com/francescadilallo/Slippy/issues
-**Privacy URL:** https://francescadilallo.github.io/Slippy/privacy.html (assumes GitHub Pages is served from `docs/`; confirm it opens, or use your own domain)
+**Support URL:** https://slippy-app.github.io/
+**Privacy URL:** https://slippy-app.github.io/privacy.html (keep it in step with `docs/privacy.html`)
 **Copyright:** 2026 Slippy
 
 ## Italiano
