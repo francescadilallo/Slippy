@@ -51,7 +51,33 @@ PRIVACY FIRST
 Receipts are read directly on your iPhone. Receipts and photos stay on your device. No Slippy servers, no account.
 
 ## App Review notes
-Slippy needs no login. All data is stored locally on the device (IndexedDB/localStorage), including receipt photos. Native features: document scanner with on-device text recognition (Vision), photo library, haptic feedback, local notifications for budget alerts. The app uses no AI services and sends no user data to third parties. To test, use "+" to add a receipt manually and set a budget in Settings to see alerts.
+A screen recording captured on a physical iPhone is attached to our reply in App Store Connect.
+
+1. PURPOSE AND AUDIENCE
+Slippy is a personal receipt tracker for anyone who wants to know where their everyday money goes. Paper receipts get lost, and typing every expense by hand is tedious. With Slippy the user scans a receipt, the app fills in store, date, total and items, and the user checks and saves it. The dashboard then shows monthly spending, categories, top stores, a calendar, an end-of-month forecast and progress against a monthly budget. Everything stays on the device.
+
+2. HOW TO USE THE APP
+No account, login, demo credentials or sample files are needed.
+- Open the app and go through (or skip) the short introduction.
+- Tap "+", then "Scan receipt", and photograph any printed receipt. You can also choose a photo from the library, or type the store, total and date by hand.
+- Check the fields and tap "Save Receipt".
+- See the totals in the dashboard, and find, open, edit or delete receipts in "Receipts".
+- In "Settings", set a monthly budget (optional alerts at 80% and 100%), change currency or language, export a CSV or a backup, or delete all data.
+
+3. EXTERNAL SERVICES
+None. The iPhone app has no server, account system, analytics, advertising, payment processor or AI service. Receipt text is read on the device with Apple's VisionKit and Vision frameworks. Budget alerts are local notifications. The privacy policy also describes optional AI features: they belong to a separate web version and are not available in the iPhone app.
+
+4. REGIONAL DIFFERENCES
+The app has the same features in all regions. It is available in Italian and English. The initial language and currency follow the device settings and can be changed in Settings.
+
+5. REGULATED INDUSTRY AND THIRD-PARTY MATERIAL
+Not applicable. Slippy is a personal record-keeping tool: it does not provide banking, payment, investment, tax or financial advice services, and does not connect to bank accounts. It includes no protected third-party material.
+
+6. IN-APP PURCHASE
+None. The app has no purchases, subscriptions or paid content.
+
+7. ACCOUNTS AND USER-GENERATED CONTENT
+There is no account registration. Receipts, photos and notes are private to the user and are never shared with other users of the app, so reporting and blocking do not apply.
 
 ## Privacy "nutrition label"
 Data collected by the developer: **None.** (No analytics, no accounts, no servers.)
